@@ -89,6 +89,12 @@
   #placeBar .pb-info b{color:#ffd9a0}
   #placeBar button{padding:5px 11px;font-size:13px;flex:none}
   .hudbtn{padding:3px 11px;font-size:13px;border-radius:999px}
+  .res[data-res]{cursor:pointer}
+  .net{font-size:11px;font-variant-numeric:tabular-nums;color:#9fb4d8}
+  .net.pos{color:#8fe39a}.net.neg{color:#ff9d9d}
+  #thermoLegend{position:fixed;left:6px;bottom:92px;z-index:11;padding:7px 12px;font-size:12px;display:none}
+  #thermoLegend .sw{display:inline-block;width:14px;height:10px;border-radius:3px;vertical-align:-1px;margin:0 3px 0 8px;border:1px solid rgba(255,255,255,.35)}
+  #thermoLegend .sw:first-child{margin-left:0}
   #dayProg{background:linear-gradient(90deg,#a86a28,#ffd35c)}
   @media (max-width:700px){
     #sheet{left:6px;right:6px;top:auto;bottom:118px;width:auto;transform:translateY(calc(100% + 130px))}
@@ -139,10 +145,10 @@
     <span class="res"><span class="ic">日</span><b id="hDay">1日目</b>/100日</span>
     <span class="res"><span class="thermo"><i id="thermoFill"></i></span><span class="temp" id="hTemp">-20℃</span></span>
     <span id="hForecast" style="color:#a9bdd6"></span>
-    <span class="res"><span class="ic">炭</span><b id="hCoal">0</b></span>
-    <span class="res"><span class="ic">木</span><b id="hWood">0</b></span>
-    <span class="res"><span class="ic">食</span><b id="hFood">0</b></span>
-    <span class="res"><span class="ic">鉄</span><b id="hSteel">0</b></span>
+    <span class="res" data-res="coal" title="タップで収支詳細"><span class="ic">炭</span><b id="hCoal">0</b><span class="net" id="nCoal"></span></span>
+    <span class="res" data-res="wood" title="タップで収支詳細"><span class="ic">木</span><b id="hWood">0</b><span class="net" id="nWood"></span></span>
+    <span class="res" data-res="food" title="タップで収支詳細"><span class="ic">食</span><b id="hFood">0</b><span class="net" id="nFood"></span></span>
+    <span class="res" data-res="steel" title="タップで収支詳細"><span class="ic">鉄</span><b id="hSteel">0</b><span class="net" id="nSteel"></span></span>
     <span class="res"><span class="ic">核</span><b id="hCore">0</b></span>
   </div>
   <div class="row" style="margin-top:4px">
@@ -154,10 +160,12 @@
     <span class="meter">不満 <span class="bar"><i id="disBar"></i></span><b id="hDis">0</b></span>
     <button id="pauseBtn" class="hudbtn">⏸ 停止</button>
     <button id="speedBtn" class="hudbtn">速度 1倍</button>
+    <button id="thermoBtn" class="hudbtn">🌡 温度</button>
     <span class="meter">1日 <span class="bar"><i id="dayProg"></i></span></span>
   </div>
 </div>
 <div id="warn" class="panel"></div>
+<div id="thermoLegend" class="panel"><span class="sw" style="background:#ff5a2a"></span>暖かい<span class="sw" style="background:#ffc46b"></span>肌寒い（効率半分）<span class="sw" style="background:#2a6bff"></span>凍結（停止）</div>
 <div id="toast" class="panel"></div>
 
 <div id="sheet" class="panel"></div>
@@ -351,6 +359,7 @@ function wedgeGeometry(r0, r1, a0, a1, y){
   return geo;
 }
 const gridGroup = new THREE.Group(); gridGroup.visible = false; scene.add(gridGroup);
+const specialGroup = new THREE.Group(); scene.add(specialGroup); // 凍結林・炭層は常時表示
 const pickMeshes = [];
 
 RINGS.forEach((ring, ri) => {
@@ -376,13 +385,23 @@ RINGS.forEach((ring, ri) => {
       new THREE.LineBasicMaterial({ color:0x9fd0ff, transparent:true, opacity:0.5 }));
     gridGroup.add(line);
 
-    // 特殊マスの色付け
+    // 特殊マスの色付け（常時表示。凍結林=緑、炭層=青灰色で一目で分かるように）
     if (cell.special){
       const tint = new THREE.Mesh(
         wedgeGeometry(ring.r0+0.08, ring.r1-0.08, a0+0.015, a1-0.015, 0.035),
-        new THREE.MeshBasicMaterial({ color: cell.special==='coal'?0x2c2c34:0x2e5d43,
-          transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide }));
-      gridGroup.add(tint);
+        new THREE.MeshBasicMaterial({ color: cell.special==='coal'?0x46587a:0x2f9e5f,
+          transparent:true, opacity:0.42, depthWrite:false, side:THREE.DoubleSide }));
+      specialGroup.add(tint);
+      cell.specialTint = tint;
+      const opt = [];
+      const oseg = 12;
+      for (let i=0;i<=oseg;i++){ const a=a0+(a1-a0)*i/oseg; opt.push(new THREE.Vector3((ring.r0+0.1)*Math.cos(a),0.075,(ring.r0+0.1)*Math.sin(a))); }
+      for (let i=oseg;i>=0;i--){ const a=a0+(a1-a0)*i/oseg; opt.push(new THREE.Vector3((ring.r1-0.1)*Math.cos(a),0.075,(ring.r1-0.1)*Math.sin(a))); }
+      const outline = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(opt),
+        new THREE.LineBasicMaterial({ color: cell.special==='coal'?0xcfe0ff:0x8fe39a, transparent:true, opacity:0.95 }));
+      specialGroup.add(outline);
+      cell.specialOutline = outline;
     }
     // 薄く光るマス（建設/道路/撤去モードで色分け表示）
     const glow = new THREE.Mesh(
@@ -422,6 +441,44 @@ function showHighlight(cell, ok){
   highlight.material.color.set(ok===false ? 0xff5a4a : ok===true ? 0x8fe39a : 0xffc46b);
   highlight.visible = true;
 }
+/* サーモグラフィ表示: 全マスの暖かさを色で表示（建物の有無に関わらず） */
+const thermoGroup = new THREE.Group(); thermoGroup.visible = false; scene.add(thermoGroup);
+let thermoView = false;
+const THERMO_COLORS = [0x2a6bff, 0xffc46b, 0xff5a2a]; // 凍結=青 肌寒い=黄 暖かい=赤
+const THERMO_OPACITY = [0.52, 0.48, 0.55];
+for (const cell of cells){
+  const ring = RINGS[cell.ring];
+  const m = new THREE.Mesh(
+    wedgeGeometry(ring.r0+0.03, ring.r1-0.03, cell.a0+0.006, cell.a1-0.006, 0.09),
+    new THREE.MeshBasicMaterial({ color:0x2a6bff, transparent:true, opacity:0.5,
+      depthWrite:false, side:THREE.DoubleSide }));
+  thermoGroup.add(m);
+  cell.thermo = m;
+}
+const genThermo = new THREE.Mesh(new THREE.CircleGeometry(RINGS[0].r0-0.05, 40),
+  new THREE.MeshBasicMaterial({ color:0xff5a2a, transparent:true, opacity:0.55,
+    depthWrite:false, side:THREE.DoubleSide }));
+genThermo.rotation.x = -Math.PI/2; genThermo.position.y = 0.09;
+thermoGroup.add(genThermo);
+function refreshThermo(){
+  if (!thermoView || !S) return;
+  const conn = connectedRoads();
+  for (const cell of cells){
+    const w = warmth(cell, conn);
+    cell.thermo.material.color.set(THERMO_COLORS[w]);
+    cell.thermo.material.opacity = THERMO_OPACITY[w];
+  }
+  const burning = S.genLevel>0 && S.res.coal>0;
+  genThermo.material.color.set(burning ? 0xff3a1a : 0x2a6bff);
+}
+function setThermoView(on){
+  thermoView = on;
+  thermoGroup.visible = on;
+  $('thermoLegend').style.display = on ? 'block' : 'none';
+  $('thermoBtn').classList.toggle('on', on);
+  if (on){ refreshThermo(); toast('🌡 温度表示：赤=暖かい 黄=肌寒い 青=凍結'); }
+}
+
 /* 配置プレビュー（半透明ゴースト＋緑/赤ティント） */
 let ghost = null, ghostCell = null;
 function showGhost(cell, type, ok){
@@ -442,9 +499,9 @@ function hideGhost(){
 
 /* 特殊マスの小道具（炭の岩・凍結林の木） */
 const propGroup = new THREE.Group(); scene.add(propGroup);
-const treeMat = new THREE.MeshStandardMaterial({ color:0x2c4a3e, roughness:1 });
+const treeMat = new THREE.MeshStandardMaterial({ color:0x356b52, roughness:1 });
 const trunkMat = new THREE.MeshStandardMaterial({ color:0x4a3826, roughness:1 });
-const coalMat = new THREE.MeshStandardMaterial({ color:0x1d1d24, roughness:0.55, metalness:0.25 });
+const coalMat = new THREE.MeshStandardMaterial({ color:0x2e2e3a, roughness:0.5, metalness:0.3, emissive:0x0a0d16 });
 function scatterProps(cell){
   const g = new THREE.Group();
   const n = cell.special==='forest' ? 9 : 7;
@@ -475,6 +532,41 @@ function scatterProps(cell){
   cell.props = g;
 }
 cells.filter(c=>c.special).forEach(scatterProps);
+/* 特殊マスのラベル（凍結林／炭層）。建物を建てたら隠す */
+function makeLabelSprite(text, fg, bg){
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 72;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = bg;
+  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(6,6,244,60,16); else ctx.rect(6,6,244,60); ctx.fill();
+  ctx.strokeStyle = fg; ctx.lineWidth = 4; ctx.stroke();
+  ctx.fillStyle = fg; ctx.font = 'bold 40px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 38);
+  const tex = new THREE.CanvasTexture(cv);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true, depthWrite:false }));
+  sp.scale.set(2.3, 0.65, 1);
+  return sp;
+}
+for (const cell of cells){
+  if (!cell.special) continue;
+  const label = cell.special==='forest'
+    ? makeLabelSprite('🌲 凍結林', '#bfffc8', 'rgba(16,52,34,.82)')
+    : makeLabelSprite('⛏ 炭層', '#d8e8ff', 'rgba(24,34,54,.82)');
+  label.position.set(cell.x, cell.special==='forest' ? 3.1 : 1.9, cell.z);
+  specialGroup.add(label);
+  cell.specialLabel = label;
+}
+/* 特殊マスの見た目を状態に合わせる（伐り尽くした林は暗く、建物があればラベルを隠す） */
+function refreshSpecialCells(){
+  for (const cell of cells){
+    if (!cell.special) continue;
+    const depleted = cell.special==='forest' && S && (S.forest[cell.id]||0) <= 0;
+    if (cell.specialTint) cell.specialTint.material.opacity = depleted ? 0.10 : 0.42;
+    if (cell.specialOutline) cell.specialOutline.material.opacity = depleted ? 0.25 : 0.95;
+    if (cell.specialLabel)
+      cell.specialLabel.visible = !depleted && !(S && S.buildings[cell.id]);
+  }
+}
 
 /* 道路（マスとマスの境界＝円周線と放射線に沿って引く）
    辺(edge)が道路の単位。円周の辺は各層の境界円を細分した弧、
@@ -960,7 +1052,9 @@ function showHelp(){
     '・<b>資源の山</b>：周囲に木材・石炭・鉄の山がある。仕事に就いていない住人が毎日手で集めてくる（山は有限）。序盤はこれで建設が回る。建物の周囲の境界道路が大炉までつながれば働く（最内層は大炉に隣接するので道路不要）。<br>' +
     '・<b>暖房</b>：内側ほど暖かい。大炉の火力を上げるか、蒸気ハブで外側を暖める。凍結した建物は止まる。<br>' +
     '・<b>野宿</b>：住居が無い住人は大炉の周りで野宿する。大炉が燃えている限り凍えないが、希望は少しずつ下がる。住居を建てれば解消する。<br>' +
-    '・<b>炭鉱</b>は炭層、<b>製材所</b>は凍結林のマス限定。林は伐り尽くすと消える。<br>' +
+    '・<b>炭鉱</b>は炭層（青灰色）、<b>製材所</b>は凍結林（緑）のマス限定。ラベルと色で常時表示される。林は伐り尽くすと消える。<br>' +
+    '・<b>収支</b>：上の資源表示に「+○/日」と1日あたりの収支が出る。資源をタップすると内訳と「あと何日もつか」が見える。<br>' +
+    '・<b>温度表示</b>：上の「🌡 温度」ボタンでサーモグラフィ表示。赤=暖かい、黄=肌寒い（効率半分）、青=凍結（建物が止まる）。<br>' +
     '・<b>人員</b>：建物をタップすると詳細パネルが開く。0／半分／満員のクイック配置あり。<br>' +
     '・<b>法令</b>は4日に1回署名できる。取り消し不可。<br>' +
     '・<b>探索隊</b>は5人を派遣し、数日後に資源や生存者、蒸気コアを持ち帰る。<br>' +
@@ -1007,7 +1101,7 @@ function showGenSheet(){
   $('sheet').querySelectorAll('[data-gen]').forEach(b=>b.onclick=()=>{
     S.genLevel = +b.dataset.gen; showGenSheet(); updateHUD(); save();
   });
-  $('btnOver').onclick = ()=>{ S.overdrive = !S.overdrive; showGenSheet(); save(); };
+  $('btnOver').onclick = ()=>{ S.overdrive = !S.overdrive; showGenSheet(); updateHUD(); save(); };
 }
 function showBuildingSheet(cell){
   const b = S.buildings[cell.id];
@@ -1441,6 +1535,104 @@ function endGame(won, reason){
   save();
 }
 
+/* ================= 資源収支 ================= */
+const RES_NAMES = { coal:'石炭', wood:'木材', food:'食料', steel:'鉄' };
+/* 現在の配置・人員・法令での1日あたり収支見込み。
+   dailyTick の生産・手集め・消費と同じ式で計算する（建設費は含まない）。 */
+function dailyBalance(){
+  const bal = {};
+  for (const k in RES_NAMES) bal[k] = { prod:0, use:0, prodParts:[], useParts:[] };
+  if (!S) return bal;
+  const conn = connectedRoads();
+  // 建物の生産
+  const prodMul = hasLaw('emergency') ? 1.25 : 1;
+  for (const id in S.buildings){
+    const b = S.buildings[id], def = BUILDINGS[b.type], cell = cellById[id];
+    if (!def.prod || b.workers===0 || !isConnected(cell,conn)) continue;
+    const w = warmth(cell,conn);
+    if (w===0) continue;
+    const eff = (b.workers/def.workers) * (w===1?0.5:1) * prodMul;
+    for (const k in def.prod){
+      let amount = def.prod[k]*eff;
+      if (b.type==='wood') amount = Math.min(amount, S.forest[id]||0);
+      if (amount>0){ bal[k].prod += amount; bal[k].prodParts.push([def.name, amount]); }
+    }
+  }
+  // 資源の山からの手集め
+  if (S.piles){
+    let gatherers = freeWorkers();
+    const rates = { wood:0.5, coal:0.4, steel:0.15 };
+    for (const k of ['wood','coal','steel']){
+      if (gatherers<=0 || S.piles[k]<=0) continue;
+      const got = Math.min(S.piles[k], gatherers*rates[k]);
+      if (got>0){ bal[k].prod += got; bal[k].prodParts.push(['手集め（資源の山）', got]); }
+      gatherers -= Math.ceil(got/rates[k]/3);
+    }
+  }
+  // 消費: 大炉＋蒸気ハブ
+  if (S.genLevel>0){
+    const use = [0,18,30,45][S.genLevel] * (S.overdrive?1.8:1);
+    bal.coal.use += use; bal.coal.useParts.push(['大炉 Lv'+S.genLevel+(S.overdrive?' 過負荷':''), use]);
+  }
+  let hubs = 0;
+  for (const id in S.buildings)
+    if (S.buildings[id].type==='hub' && isConnected(cellById[id],conn)) hubs++;
+  if (hubs){ bal.coal.use += hubs*4; bal.coal.useParts.push(['蒸気ハブ×'+hubs, hubs*4]); }
+  // 消費: 食料
+  let foodUse = S.pop * 0.38;
+  if (hasLaw('soup')) foodUse *= 0.65;
+  if (hasLaw('extra')) foodUse *= 1.3;
+  bal.food.use += foodUse;
+  bal.food.useParts.push(['住民'+S.pop+'人の食事', foodUse]);
+  for (const k in bal) bal[k].net = bal[k].prod - bal[k].use;
+  return bal;
+}
+const fmtNet = v => (v>=0?'+':'−') + Math.abs(v).toFixed(Math.abs(v)<10?1:0);
+function refreshBalanceHUD(){
+  if (!S) return;
+  const bal = dailyBalance();
+  const ids = { coal:'nCoal', wood:'nWood', food:'nFood', steel:'nSteel' };
+  for (const k in ids){
+    const el = $(ids[k]), net = bal[k].net;
+    el.textContent = fmtNet(net)+'/日';
+    el.className = 'net ' + (net>0.05 ? 'pos' : net<-0.05 ? 'neg' : '');
+  }
+  return bal;
+}
+function showResourceSheet(key){
+  const bal = dailyBalance()[key];
+  const stock = S.res[key];
+  let verdict;
+  if (bal.net < -0.05){
+    const days = stock / -bal.net;
+    verdict = '<b style="color:#ffb3b3">このペースだと約'+Math.floor(days)+'日で尽きる</b>';
+  } else if (bal.net > 0.05) verdict = '<b style="color:#8fe39a">安定して増えている</b>';
+  else verdict = '<b>収支はほぼ釣り合っている</b>';
+  const parts = (list, sign) => list.length
+    ? list.map(([n,v])=>'<div class="stat"><span>'+n+'</span><b>'+sign+v.toFixed(1)+'/日</b></div>').join('')
+    : '<div class="stat"><span>なし</span><b>0/日</b></div>';
+  let extra = '';
+  if (S.piles && key in S.piles)
+    extra += '<div class="stat"><span>資源の山の残り</span><b>約'+Math.round(S.piles[key])+'</b></div>';
+  if (key==='wood'){
+    let forestLeft = 0;
+    for (const id in S.forest) forestLeft += Math.max(0, S.forest[id]);
+    extra += '<div class="stat"><span>凍結林の残り（全体）</span><b>約'+Math.round(forestLeft)+'</b></div>';
+  }
+  showSheet('<h3>'+RES_NAMES[key]+'の収支</h3>' +
+    '<div class="stat"><span>在庫</span><b>'+Math.floor(stock)+'</b></div>' +
+    '<div class="stat"><span>収支</span><b>'+fmtNet(bal.net)+'/日</b></div>' +
+    '<div style="margin:6px 0">'+verdict+'</div>' +
+    '<div style="color:#a9bdd6;font-size:13px;margin-top:8px">生産</div>' + parts(bal.prodParts,'+') +
+    '<div style="color:#a9bdd6;font-size:13px;margin-top:8px">消費</div>' + parts(bal.useParts,'−') +
+    extra +
+    '<div style="color:#a9bdd6;font-size:12px;margin-top:8px">現在の配置・人員での見込み。建設費は含まない。</div>');
+}
+document.querySelectorAll('.res[data-res]').forEach(el=>{
+  el.addEventListener('click', ()=>{ if (S) showResourceSheet(el.dataset.res); });
+});
+$('thermoBtn').onclick = ()=>setThermoView(!thermoView);
+
 /* ================= HUD・セーブ ================= */
 function updateHUD(){
   if (!S) return;
@@ -1477,6 +1669,9 @@ function updateHUD(){
   if (warns.length){ w.textContent = '⚠ ' + warns.join(' ／ '); w.style.display='block'; }
   else w.style.display = 'none';
   fireBase = S.genLevel===0 || S.res.coal<=0 ? 4 : 26 + S.genLevel*20 + (S.overdrive?26:0);
+  refreshBalanceHUD();
+  refreshThermo();
+  refreshSpecialCells();
 }
 function save(){
   if (!S) return;
