@@ -175,19 +175,19 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 /* ================= 定数・定義 ================= */
 const SAVE_KEY = 'hyoro-frost-3d-v1';
 const DAY_SEC = 12;
-/* 大炉（底円盤の直径5.8）に対してマスが小さくならないよう、
-   各層の奥行きを3.6〜4.2取り、層ごとのマス数も減らして1マスを大きくする。
-   住居の実寸は最内層でも約3.5あり、大炉と釣り合う。 */
+/* 原作同様、層ごとにマス数を増やして1マスの実寸をほぼ均一にする。
+   奥行きは全層3.6、幅（中心半径での弦長）は約3.42〜3.67で、
+   内側と外側で建物の実寸が大きく変わらない。 */
 const RINGS = [
-  { r0: 3.2,  r1: 6.8,  n: 6  },
-  { r0: 6.8,  r1: 10.6, n: 9  },
-  { r0: 10.6, r1: 14.6, n: 12 },
-  { r0: 14.6, r1: 18.8, n: 15 },
+  { r0: 3.2,  r1: 6.8,  n: 9  },
+  { r0: 6.8,  r1: 10.4, n: 15 },
+  { r0: 10.4, r1: 14.0, n: 21 },
+  { r0: 14.0, r1: 17.6, n: 27 },
 ];
-const SPECIAL = { // "ring-sector" -> 種別（新しいマス数 6/9/12/15 に合わせた配置）
-  '3-2':'coal','3-8':'coal','3-13':'coal','2-5':'coal',
-  '2-1':'forest','2-7':'forest','2-11':'forest',
-  '3-5':'forest','3-11':'forest','3-14':'forest',
+const SPECIAL = { // "ring-sector" -> 種別（マス数 9/15/21/27 に合わせた配置）
+  '3-3':'coal','3-12':'coal','3-21':'coal','2-8':'coal',
+  '2-2':'forest','2-11':'forest','2-17':'forest',
+  '3-6':'forest','3-16':'forest','3-25':'forest',
 };
 const BUILDINGS = {
   tent: { name:'住居', size:0.98,   img:'tent.webp', glb:null, cost:{wood:15},          workers:0,  cap:10,
@@ -467,7 +467,7 @@ const roadGroup = new THREE.Group(); scene.add(roadGroup);
 const roadMeshes = {};
 const edges = [], edgeById = {}, edgePickMeshes = [];
 const BOUND_R = [RINGS[0].r0, RINGS[0].r1, RINGS[1].r1, RINGS[2].r1, RINGS[3].r1];
-const BOUND_N = [6, 18, 36, 60, 15];   // 隣り合う層のマス数（6/9/12/15）の公倍数で細分
+const BOUND_N = [9, 15, 21, 27, 27];   // 境界円は外側の層のマス数で細分（弧の長さもほぼ均一）
 BOUND_R.forEach((r, L) => {
   const n = BOUND_N[L];
   for (let i=0;i<n;i++){
@@ -676,8 +676,8 @@ function warmth(cell, conn){
     const hc = cellById[id];
     if (!isConnected(hc, conn)) continue;
     const d = Math.hypot(cell.x-hc.x, cell.z-hc.z);
-    if (d < 6.4) w = Math.max(w,2);   // マス拡大に合わせて蒸気ハブの暖房範囲も拡大
-    else if (d < 9.0) w = Math.max(w,1);
+    if (d < 5.4) w = Math.max(w,2);   // 蒸気ハブの暖房範囲（隣接マス程度）
+    else if (d < 8.0) w = Math.max(w,1);
   }
   return w; // 2=暖かい 1=肌寒い 0=凍結
 }
