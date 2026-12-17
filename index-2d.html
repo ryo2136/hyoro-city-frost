@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>氷炉の街 ― 大炉の環</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#070b11;color:#eadfca;font:13px/1.35 serif;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#top{position:fixed;top:env(safe-area-inset-top);left:0;right:0;background:#05080de8;border-bottom:1px solid #8d6534;display:grid;grid-template-columns:repeat(6,1fr);text-align:center;padding:3px 0;z-index:3}
+#top b{display:block;font-size:15px}
+#top small{color:#b7a888}
+#bot{position:fixed;bottom:0;left:0;right:0;background:#05080de8;border-top:1px solid #8d6534;text-align:center;padding:4px 4px calc(4px + env(safe-area-inset-bottom));z-index:3;max-height:46vh;overflow:auto}
+#al{position:fixed;left:4px;top:calc(58px + env(safe-area-inset-top));pointer-events:none;z-index:2}
+#al div{background:#400c08;border-left:4px solid #ff553a;padding:5px 7px;margin:3px 0;animation:p .8s infinite alternate}
+@keyframes p{to{background:#a8261c}}
+button{background:#2c2318;color:inherit;border:1px solid #c08a48;border-radius:8px;font:inherit;min-width:44px;min-height:44px;margin:2px;padding:4px 7px;touch-action:manipulation;vertical-align:top}
+button.on{background:#b4581a}
+button:disabled{opacity:.35}
+button img{display:block;margin:0 auto}
+#ban{position:fixed;top:20%;left:0;right:0;text-align:center;font-size:20px;background:#000c;padding:8px;pointer-events:none;opacity:0;transition:.4s;z-index:4}
+#m{position:fixed;inset:0;background:#000b;display:none;place-items:center;padding:14px;z-index:5}
+#box{background:#161e2a;border:3px double #c08a48;padding:14px;max-width:420px;max-height:100%;overflow:auto;text-align:center}
+meter{width:90px;vertical-align:middle}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top"></div>
+<div id="al"></div>
+<div id="ban"></div>
+<div id="bot"></div>
+<div id="m"><div id="box"></div></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const ctx=$("c").getContext("2d");
+const TAU=Math.PI*2;
+const KEY="hyoro-frost-ring-v1";
+
+/* ===== 建物定義 =====
+   cost: [木材, 鉄] / jobs: 定員 / size: 描画幅 */
+const B={
+  tent:{name:"住居",   img:"tent", cost:[15,0],  jobs:0,  size:52, desc:"10人が住める"},
+  coal:{name:"炭鉱",   img:"coal", cost:[30,0],  jobs:10, size:56, desc:"石炭+16/日"},
+  wood:{name:"製材所", img:"wood", cost:[20,0],  jobs:10, size:58, desc:"木材+11/日"},
+  food:{name:"狩猟小屋",img:"food",cost:[25,0],  jobs:10, size:52, desc:"食料+13/日"},
+  iron:{name:"鉄鉱山", img:"coal", cost:[35,0],  jobs:10, size:56, desc:"鉄+7/日"},
+  med :{name:"医療所", img:"med",  cost:[40,10], jobs:10, size:54, desc:"病人を治療"},
+  hub :{name:"蒸気ハブ",img:"hub", cost:[50,20], jobs:0,  size:42, desc:"周囲の枠を暖房・石炭6/日"},
+};
+const IM={};
+["bg","gen",...new Set(Object.values(B).map(b=>b.img))].forEach(k=>{
+  const i=new Image(); i.src=k+".webp"; IM[k]=i;
+});
+
+/* ===== 枠（スロット）: 大炉を中心とする同心円リング ===== */
+const RINGS=[{r:88,n:8},{r:138,n:12},{r:188,n:16}];   // 内側ほど暖かい
+const SLOTS=[];
+RINGS.forEach((ring,ri)=>{
+  for(let i=0;i<ring.n;i++){
+    const a=(i/ring.n)*TAU - Math.PI/2 + ri*0.13;
+    SLOTS.push({ring:ri,x:Math.cos(a)*ring.r,y:Math.sin(a)*ring.r});
+  }
+});
+
+/* ===== 法令 ===== */
+const LAWS={
+  long :{name:"緊急シフト",   desc:"生産+30%／不満が増える"},
+  child:{name:"児童労働",     desc:"働き手+15／希望-10"},
+  soup :{name:"薄いスープ",   desc:"食料節約／病人が出る"},
+  cut  :{name:"過激な治療",   desc:"治療1.5倍／希望-8"},
+  grave:{name:"雪中葬",       desc:"死による希望低下が半分／希望-5"},
+  watch:{name:"秩序：見張り塔",desc:"毎日の不満-3", ban:"pray"},
+  police:{name:"秩序：新秩序", desc:"不満が80を超えない／5人追放", ban:"pray", req:"watch"},
+  pray :{name:"信仰：祈りの家",desc:"毎日の希望+3", ban:"watch"},
+  creed:{name:"信仰：新たな教え",desc:"希望が20未満にならない／5人追放", ban:"watch", req:"pray"},
+};
+
+/* ===== 探索地点 ===== */
+const SITES=[
+  {name:"凍った輸送船", days:2, loot:{coal:150}, text:"石炭150"},
+  {name:"廃れた集落",   days:2, loot:{wood:110,food:60}, text:"木材110・食料60"},
+  {name:"雪原の生存者", days:3, loot:{pop:25,hope:8}, text:"生存者25人"},
+  {name:"旧軍の倉庫",   days:3, loot:{iron:70,food:80}, text:"鉄70・食料80"},
+  {name:"氷の洞窟",     days:4, loot:{coal:220,iron:40}, text:"石炭220・鉄40"},
+  {name:"難民の隊列",   days:4, loot:{pop:40,hope:10}, text:"生存者40人"},
+];
+
+/* ===== イベント（日付固定） ===== */
+const EV={
+  6 :["雪原の生存者20人が門を叩く。",[["迎える",{pop:20,hope:8}],["追い返す",{hope:-12}]]],
+  14:["炭鉱が崩落した。",[["救助する（木材40）",{wood:-40,hope:10}],["坑道を塞ぐ",{pop:-6,hope:-10}]]],
+  23:["帰郷派が集会を開いている。",[["食料を配る（60）",{food:-60,anger:-15}],["解散させる",{anger:15,hope:-8}]]],
+  34:["凍傷の子供たちが運び込まれた。",[["薪を回す（木材50）",{wood:-50,hope:8}],["大人を優先",{hope:-15}]]],
+  47:["難民の隊列40人が現れた。",[["全員迎える",{pop:40,hope:12}],["15人だけ迎える",{pop:15,hope:-10}],["拒む",{hope:-15}]]],
+  58:["食料庫で盗みが起きた。",[["罰する",{anger:12,food:30}],["許す",{food:-60,hope:6}]]],
+  68:["偵察隊が凍った輸送船を発見。",[["石炭150",{coal:150}],["木材120",{wood:120}],["食料120",{food:120}]]],
+  78:["別の街の生き残り30人が来た。",[["迎える",{pop:30,hope:10}],["拒む",{hope:-12}]]],
+  88:["史上最大の嵐が迫る。演説を。",[["真実を告げる",{anger:10,hope:10}],["心配ないと偽る",{hope:18,anger:18}]]],
+};
+
+/* ===== 状態 ===== */
+function fresh(){
+  const slots=new Array(SLOTS.length).fill(null);
+  // 初期配置: 内リングに住居8、外に生産施設
+  for(let i=0;i<8;i++) slots[i]={k:"tent",w:0,off:false};
+  slots[8]={k:"coal",w:10,off:false};
+  slots[11]={k:"wood",w:10,off:false};
+  slots[14]={k:"food",w:10,off:false};
+  return {day:1,t:0,pop:80,sick:0,coal:170,wood:130,food:150,iron:20,
+          hope:55,anger:20,heat:1,over:false,stress:0,
+          law:{},nextLaw:1,slots,scouts:[],siteIdx:0,done:false};
+}
+let s=fresh(), speed=0, sel=null;   // sel: null | "gen" | slot番号
+let W,H,Z,CY,last=0,tick=0,prevAlerts=0,ac=null;
+try{const d=JSON.parse(localStorage.getItem(KEY)); if(d&&!d.done&&d.slots) s=d;}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
+
+/* ===== 音 ===== */
+function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
+function beep(f,d,v){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();
+  o.type="triangle";o.frequency.value=f;g.gain.value=v||.07;
+  g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);
+  o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d);}
+
+/* ===== 気温・暖房 ===== */
+function temp(day){
+  day=day||s.day;
+  return day>90?-80:day>=80?-50:day>=70?-60:day>=60?-40:day>=50?-50:
+         day>=40?-30:day>=30?-40:day>=20?-25:day>=10?-30:-20;
+}
+const need=()=>{const t=temp();return t>-40?2:t>-50?3:t>-70?4:5;};
+function warm(i){
+  const sl=SLOTS[i];
+  let w=s.heat+(sl.ring===0?2:sl.ring===1?1:0)+(s.over?1:0);
+  for(let j=0;j<SLOTS.length;j++){
+    const b=s.slots[j];
+    if(b&&b.k==="hub"&&!b.off&&Math.hypot(SLOTS[j].x-sl.x,SLOTS[j].y-sl.y)<72) w+=2;
+  }
+  return w;
+}
+const buildings=k=>s.slots.map((b,i)=>({b,i})).filter(o=>o.b&&o.b.k===k&&!o.b.off);
+
+/* ===== 人員 ===== */
+const scoutWorkers=()=>s.scouts.length*5;
+const freeWorkers=()=>Math.max(0,s.pop-s.sick+(s.law.child?15:0)-scoutWorkers()
+  -s.slots.reduce((a,b)=>a+(b&&!b.off?b.w:0),0));
+function clampWorkers(){ // 病気・死亡で働き手が足りなくなったら後ろから減らす
+  let over=-freeWorkers();
+  for(let i=s.slots.length-1;i>=0&&over>0;i--){
+    const b=s.slots[i]; if(!b||!b.w) continue;
+    const cut=Math.min(b.w,over); b.w-=cut; over-=cut;
+  }
+}
+
+/* ===== 生産レート（/日） ===== */
+function rate(){
+  const eff=k=>buildings(k).reduce((a,o)=>a+o.b.w/10,0)*(s.law.long?1.3:1);
+  const genBurn=s.heat*18*(1+(-20-temp())/100)*(s.over?1.8:1);
+  return {
+    coal: eff("coal")*16*(1-s.day*0.002)-genBurn-buildings("hub").length*6,
+    wood: eff("wood")*11,
+    food: eff("food")*(s.day>90?5:13)-s.pop*(s.law.soup?0.18:0.26),
+    iron: eff("iron")*7,
+    med : eff("med")*8*(s.law.cut?1.5:1),
+  };
+}
+function alerts(){
+  const r=rate(),a=[];
+  const cold=buildings("tent").filter(o=>warm(o.i)<need()).length;
+  const beds=buildings("tent").length*10;
+  if(r.coal<0&&s.coal/-r.coal<3)a.push("⛏石炭あと"+(s.coal/-r.coal).toFixed(1)+"日");
+  if(r.food<0&&s.food/-r.food<3)a.push("🍖食料あと"+(s.food/-r.food).toFixed(1)+"日");
+  if(cold)a.push("❄凍える住居"+cold);
+  if(s.pop>beds)a.push("🏚野宿"+(s.pop-beds)+"人");
+  if(s.sick>7)a.push("🤒病人"+s.sick);
+  if(s.hope<25)a.push("🕯希望が消える");
+  if(s.anger>70)a.push("✊暴動寸前");
+  if(s.stress>60)a.push("🔥大炉が悲鳴を上げている");
+  return a;
+}
+
+/* ===== UI ===== */
+function banner(t){const b=$("ban");b.textContent=t;b.style.opacity=1;
+  clearTimeout(b.h);b.h=setTimeout(()=>b.style.opacity=0,2400);}
+function modal(html,options){
+  const was=speed; speed=0; beep(70,1.2,.16);
+  const box=$("box"); box.innerHTML=html+"<br>";
+  options.forEach(([name,fn,dis])=>{
+    const b=document.createElement("button");
+    b.innerHTML=name; b.disabled=!!dis;
+    b.onclick=()=>{audio();$("m").style.display="none";speed=was;if(fn)fn();save();ui();};
+    box.append(b);
+  });
+  $("m").style.display="grid";
+}
+function ui(){
+  const r=rate();
+  const sg=v=>(v<0?"▼":"▲")+Math.abs(Math.round(v));
+  const cell=(a,b,c)=>"<div>"+a+"<b>"+b+"</b><small>"+c+"</small></div>";
+  $("top").innerHTML=
+    cell(s.day+"/100日","🌡"+temp()+"°","必要暖房"+need()+"・明日"+temp(s.day+1)+"°")+
+    cell("👥"+s.pop,"病"+s.sick,"空き"+freeWorkers())+
+    cell("⛏石炭",s.coal|0,sg(r.coal))+
+    cell("🪵木材",s.wood|0,sg(r.wood))+
+    cell("🍖食料",s.food|0,sg(r.food))+
+    cell("🔩鉄",s.iron|0,sg(r.iron));
+  const al=alerts();
+  $("al").innerHTML=al.map(t=>"<div>"+t+"</div>").join("");
+  if(al.length>prevAlerts){banner("⚠ "+al[al.length-1]);beep(740,.35);}
+  prevAlerts=al.length;
+
+  const bot=$("bot"); bot.innerHTML=
+    "希望 <meter max=100 value="+s.hope+"></meter> "+(s.hope|0)+
+    "　不満 <meter max=100 value="+s.anger+"></meter> "+(s.anger|0)+"<br>";
+  const btn=(html,fn,on,dis)=>{
+    const e=document.createElement("button");
+    e.innerHTML=html; if(on)e.className="on"; e.disabled=!!dis;
+    e.onclick=()=>{audio();beep(520,.08);fn();save();ui();};
+    bot.append(e); return e;
+  };
+
+  if(sel==="gen"){
+    bot.append("🔥ジェネレーター 火力"+s.heat+(s.over?"（過負荷）":"")+" 圧力"+(s.stress|0)+"% ");
+    [0,1,2,3].forEach(h=>btn("火力"+h,()=>s.heat=h,s.heat===h));
+    btn("過負荷",()=>s.over=!s.over,s.over,s.heat===0);
+    btn("✕",()=>sel=null);
+  }else if(typeof sel==="number"&&s.slots[sel]){
+    const b=s.slots[sel],def=B[b.k];
+    bot.append(def.name+(b.off?"（封鎖中）":
+      b.k==="tent"?" 暖房"+warm(sel)+"/"+need():
+      b.k==="hub"?" 周囲を暖房中":
+      " "+def.desc+" 人員"+b.w+"/"+def.jobs)+" ");
+    if(def.jobs>0&&!b.off){
+      btn("人員−",()=>b.w=Math.max(0,b.w-1),false,b.w<=0);
+      btn("人員＋",()=>b.w=Math.min(def.jobs,b.w+1),false,b.w>=def.jobs||freeWorkers()<=0);
+      btn("満員",()=>{const add=Math.min(def.jobs-b.w,freeWorkers());b.w+=add;},
+          false,b.w>=def.jobs||freeWorkers()<=0);
+    }
+    btn(b.off?"再開":"🚧封鎖",()=>{b.off=!b.off;if(b.off)b.w=0;});
+    btn("解体",()=>{s.wood+=Math.floor(def.cost[0]/2);s.slots[sel]=null;sel=null;});
+    btn("✕",()=>sel=null);
+  }else if(typeof sel==="number"){
+    bot.append("空き枠（暖房"+warm(sel)+"）に建設： ");
+    for(const k in B){
+      const def=B[k];
+      btn("<img src="+def.img+".webp height=34>"+def.name+
+          " 🪵"+def.cost[0]+(def.cost[1]?" 🔩"+def.cost[1]:"")+
+          "<br><small>"+def.desc+"</small>",
+        ()=>{s.wood-=def.cost[0];s.iron-=def.cost[1];
+             s.slots[sel]={k,w:0,off:false};sel=null;},
+        false,s.wood<def.cost[0]||s.iron<def.cost[1]);
+    }
+    btn("✕",()=>sel=null);
+  }else{
+    ["⏸","▶","⏩"].forEach((n,i)=>btn(n,()=>speed=[0,1,4][i],speed===[0,1,4][i]));
+    btn("📜法令",laws);
+    btn("🧭探索",explore);
+    btn("🔥大炉",()=>sel="gen");
+    if(s.scouts.length)
+      bot.append("<br><small>探索隊: "+
+        s.scouts.map(sc=>sc.name+"（あと"+sc.left+"日）").join("、")+"</small>");
+  }
+}
+function laws(){
+  const wait=s.nextLaw-s.day;
+  modal("<h3>法令の書</h3>"+(wait>0?"次の署名まで"+wait+"日":"署名できます（取り消し不可）"),
+    [...Object.entries(LAWS).map(([k,L])=>[
+      (s.law[k]?"✔ ":"")+L.name+"<br><small>"+L.desc+"</small>",
+      ()=>{s.law[k]=1;s.nextLaw=s.day+4;
+           if(k==="child")s.hope-=10;
+           if(k==="cut")s.hope-=8;
+           if(k==="grave")s.hope-=5;
+           if(L.req)s.pop-=5;},
+      s.law[k]||wait>0||(L.ban&&s.law[L.ban])||(L.req&&!s.law[L.req])
+    ]),["閉じる"]]);
+}
+function explore(){
+  const site=SITES[s.siteIdx%SITES.length];
+  modal("<h3>🧭 探索</h3>偵察隊（5人）を送る。帰還まで働き手が減る。<br><br>"+
+        "<b>"+site.name+"</b>（"+site.days+"日）<br>見込み: "+site.text,
+    [["派遣する",()=>{s.scouts.push({name:site.name,left:site.days,loot:site.loot});
+                      s.siteIdx++;clampWorkers();},
+      freeWorkers()<5],
+     ["やめる"]]);
+}
+
+/* ===== 日替わり ===== */
+function endDay(){
+  const L=s.law,r=rate();
+  const homes=buildings("tent");
+  const cold=homes.filter(o=>warm(o.i)<need()).length;
+  const lack=homes.length?cold/homes.length:1;
+  const out=Math.max(0,s.pop-homes.length*10);
+  const hungry=s.food<=0;
+  s.sick=Math.max(0,Math.min(s.pop,
+    s.sick+Math.round(s.pop*(0.01+lack*0.14+(hungry?0.1:0)+(L.soup?0.012:0)+(L.long?0.008:0))
+                      +out*0.25-r.med)));
+  const dead=Math.floor(s.sick*(buildings("med").length?0.05:0.14));
+  s.sick-=dead; s.pop-=dead;
+  s.hope +=1-lack*12-(hungry?9:0)-dead*(L.grave?0.7:1.4)-(out?4:0)+(L.pray?3:0);
+  s.anger+=-2+lack*9+(hungry?10:0)+(L.long?5:0)+(L.child?1:0)-(L.watch?3:0);
+  s.hope=Math.max(L.creed?20:0,Math.min(100,s.hope));
+  s.anger=Math.max(0,Math.min(L.police?80:100,s.anger));
+  // 過負荷の圧力
+  if(s.over&&s.heat>0){
+    s.stress+=25;
+    if(s.stress>=100){s.stress=40;s.heat=0;s.over=false;s.pop=Math.max(0,s.pop-8);
+      banner("💥大炉が爆発！ 8人が犠牲に");beep(60,2,.3);}
+  }else s.stress=Math.max(0,s.stress-20);
+  clampWorkers();
+  // 探索隊の帰還
+  s.scouts.forEach(sc=>sc.left--);
+  const back=s.scouts.filter(sc=>sc.left<=0);
+  s.scouts=s.scouts.filter(sc=>sc.left>0);
+  back.forEach(sc=>{
+    for(const k in sc.loot) s[k]=Math.max(0,s[k]+sc.loot[k]);
+    banner("🧭 "+sc.name+" から帰還");
+  });
+  if(s.pop<30||s.hope<=0||s.anger>=100)return end(false);
+  if(s.day>=100)return end(true);
+  const before=temp(); s.day++;
+  if(temp()<before)banner("❄ 寒波！ "+temp()+"℃");
+  const e=EV[s.day];
+  if(e)modal("<h3>"+s.day+"日目</h3>"+e[0],
+    e[1].map(([name,fx])=>[name,
+      ()=>{for(const k in fx)s[k]=Math.max(0,s[k]+fx[k]);clampWorkers();},
+      (fx.wood<0&&s.wood<-fx.wood)||(fx.food<0&&s.food<-fx.food)]));
+  save(); ui();
+}
+function end(win){
+  s.done=true; speed=0; save();
+  modal("<h2>"+(win?"100日を生き延びた":"街は滅んだ")+"</h2>"+
+        s.day+"日目／生存者"+s.pop+"人",
+        [["もう一度",()=>{s=fresh();sel=null;}]]);
+}
+
+/* ===== 描画 ===== */
+const at=(px,py)=>[W/2+px*Z,CY+py*Z*0.68];
+function oval(a,b,r,c){ctx.fillStyle=c;ctx.beginPath();
+  ctx.ellipse(a,b,r,r*0.68,0,0,TAU);ctx.fill();}
+function sprite(k,a,y,w){
+  const i=IM[k];
+  if(!i.complete||!i.naturalWidth)return oval(a,y,w/3,"#555");
+  const h=w*i.naturalHeight/i.naturalWidth;
+  ctx.drawImage(i,a-w/2,y-h*0.75,w,h);
+}
+function frame(ms){
+  const dt=Math.min(.1,(ms-last)/1000||0); last=ms;
+  if(speed&&!s.done){
+    const d=dt*speed/12,r=rate();
+    s.coal=Math.max(0,s.coal+r.coal*d);
+    s.wood=Math.max(0,s.wood+r.wood*d);
+    s.food=Math.max(0,s.food+r.food*d);
+    s.iron=Math.max(0,s.iron+r.iron*d);
+    if(!s.coal&&s.heat){s.heat=0;s.over=false;banner("🔥大炉が停止！");}
+    s.t+=d;
+    if(s.t>=1){s.t=0;endDay();}
+    if(++tick%20===0)ui();
+  }
+  const [cx,cy]=at(0,0);
+  const night=(1-Math.cos(s.t*TAU))/2, storm=s.day>90, bg=IM.bg;
+  ctx.fillStyle="#5d6f88"; ctx.fillRect(0,0,W,H);
+  if(bg.naturalWidth){
+    const k=Math.max(W/bg.naturalWidth,H/bg.naturalHeight);
+    ctx.drawImage(bg,(W-bg.naturalWidth*k)/2,(H-bg.naturalHeight*k)/2,
+                  bg.naturalWidth*k,bg.naturalHeight*k);
+  }
+  // リング枠のガイド
+  RINGS.forEach(ring=>{
+    ctx.strokeStyle="rgba(255,210,122,.28)"; ctx.lineWidth=1.5;
+    ctx.beginPath();
+    ctx.ellipse(cx,cy,ring.r*Z,ring.r*Z*0.68,0,0,TAU); ctx.stroke();
+  });
+  // 枠と建物（奥から手前へ）
+  const order=SLOTS.map((sl,i)=>i).sort((a,b)=>SLOTS[a].y-SLOTS[b].y);
+  let genDrawn=false;
+  for(const i of order){
+    if(!genDrawn&&SLOTS[i].y>0){drawGen(cx,cy,ms,night);genDrawn=true;}
+    drawSlot(i);
+  }
+  if(!genDrawn)drawGen(cx,cy,ms,night);
+  // 夜の暗転と大炉の光
+  ctx.fillStyle="rgba(6,12,38,"+(night*0.5)+")"; ctx.fillRect(0,0,W,H);
+  if(s.heat){
+    ctx.globalCompositeOperation="lighter";
+    const R=(60+s.heat*45+(s.over?35:0)+Math.sin(ms/180)*4)*Z;
+    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,R);
+    g.addColorStop(0,"rgba(255,140,40,"+(0.15+night*0.3)+")");
+    g.addColorStop(1,"rgba(255,80,0,0)");
+    ctx.fillStyle=g; ctx.fillRect(cx-R,cy-R,R*2,R*2);
+    ctx.globalCompositeOperation="source-over";
+    for(let j=0;j<8;j++){
+      const u=(ms/3000+j/8)%1;
+      oval(cx+u*50*Z,cy-(62+u*70)*Z,(6+u*16)*Z,"rgba(60,60,70,"+((1-u)*0.45)+")");
+    }
+  }
+  // 雪
+  ctx.fillStyle="#fff";
+  for(let i=0;i<(storm?450:100);i++){
+    const v=storm?0.4:0.03;
+    ctx.fillRect((i*127+ms*v*(1+i%3))%W,(i*89+ms*0.03*(1+i%4))%H,storm?9:2,2);
+  }
+  requestAnimationFrame(frame);
+}
+function drawGen(cx,cy,ms,night){
+  sprite("gen",cx,cy,100*Z);
+  if(sel==="gen"){
+    ctx.strokeStyle="#ffd27a";ctx.lineWidth=2;ctx.beginPath();
+    ctx.ellipse(cx,cy,34*Z,23*Z,0,0,TAU);ctx.stroke();
+  }
+}
+function drawSlot(i){
+  const sl=SLOTS[i],b=s.slots[i];
+  const [a,y]=at(sl.x,sl.y);
+  if(!b){
+    // 空き枠
+    ctx.strokeStyle=sel===i?"#ffd27a":"rgba(255,255,255,.45)";
+    ctx.lineWidth=sel===i?2.5:1.5;
+    ctx.setLineDash([5,4]); ctx.beginPath();
+    ctx.ellipse(a,y,22*Z,15*Z,0,0,TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle="rgba(255,255,255,.55)";
+    ctx.font=(15*Z)+"px serif"; ctx.textAlign="center";
+    ctx.fillText("＋",a,y+5*Z);
+    return;
+  }
+  const def=B[b.k];
+  if(b.k==="hub"&&!b.off)oval(a,y,72*Z,"rgba(255,138,42,.16)");
+  ctx.globalAlpha=b.off?0.4:1;
+  sprite(def.img,a,y,def.size*Z);
+  ctx.globalAlpha=1;
+  ctx.font=(14*Z)+"px serif"; ctx.textAlign="center";
+  const mark=b.off?"🚧":
+    b.k==="tent"&&warm(i)<need()?"❄️":
+    def.jobs>0&&b.w<def.jobs?"⚠️":"";
+  if(mark)ctx.fillText(mark,a,y-30*Z);
+  if(def.jobs>0&&!b.off){
+    ctx.fillStyle="rgba(0,0,0,.55)";
+    ctx.fillRect(a-13*Z,y+4*Z,26*Z,5*Z);
+    ctx.fillStyle="#ffd27a";
+    ctx.fillRect(a-13*Z,y+4*Z,26*Z*b.w/def.jobs,5*Z);
+  }
+  if(sel===i){
+    ctx.strokeStyle="#ffd27a";ctx.lineWidth=2;ctx.beginPath();
+    ctx.ellipse(a,y,26*Z,18*Z,0,0,TAU);ctx.stroke();
+  }
+}
+
+/* ===== 入力 ===== */
+$("c").onpointerdown=e=>{
+  audio();
+  const px=(e.clientX-W/2)/Z, py=(e.clientY-CY)/Z/0.68;
+  if(Math.hypot(px,py+18)<44){sel="gen";ui();return;}
+  let best=-1,bestD=1e9;
+  SLOTS.forEach((sl,i)=>{
+    const d=Math.hypot(px-sl.x,py-(sl.y-8));
+    if(d<bestD){bestD=d;best=i;}
+  });
+  sel=bestD<30?best:null;
+  ui();
+};
+function size(){
+  const r=devicePixelRatio||1;
+  W=innerWidth; H=innerHeight;
+  $("c").width=W*r; $("c").height=H*r;
+  ctx.setTransform(r,0,0,r,0,0);
+  Z=Math.max(.55,Math.min(W/430,(H-210)/300,2.4));
+  CY=(H-80)/2;
+}
+window.onresize=size;
+size(); ui(); requestAnimationFrame(frame);
+modal("<h2>氷炉の街 ― 大炉の環</h2>"+
+  "100日間、ジェネレーターの火を守れ。<br>"+
+  "建物は大炉を囲む<b>枠</b>に建てる。内側の枠ほど暖かい。<br>"+
+  "空き枠をタップして建設、建物をタップして人員配置。",
+  [["始める",()=>speed=1]]);
+</script>
+</body>
+</html>

@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>氷炉の街 3D</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0b1220;color:#e8eef6;
+    font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;touch-action:none}
+  #scene{position:fixed;inset:0}
+  canvas{display:block}
+  .panel{background:rgba(10,16,28,.82);border:1px solid rgba(150,180,220,.35);border-radius:10px;
+    backdrop-filter:blur(6px);box-shadow:0 4px 18px rgba(0,0,0,.45)}
+  /* HUD */
+  #hud{position:fixed;top:6px;left:6px;right:6px;padding:6px 10px;z-index:10;font-size:13px}
+  #hud .row{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+  #hud b{color:#ffd9a0}
+  #hud .temp{font-size:17px;font-weight:700;color:#bfe3ff}
+  #hud .storm{color:#ff9d9d}
+  .meter{display:inline-flex;align-items:center;gap:5px}
+  .bar{width:64px;height:8px;background:#26334a;border-radius:4px;overflow:hidden;display:inline-block}
+  .bar>i{display:block;height:100%}
+  #hopeBar{background:#7fd08a}#disBar{background:#e06a6a}
+  #warn{position:fixed;top:86px;left:50%;transform:translateX(-50%);z-index:11;padding:6px 14px;
+    color:#ffb3b3;font-weight:700;font-size:14px;display:none;text-align:center;max-width:94vw}
+  #toast{position:fixed;bottom:150px;left:50%;transform:translateX(-50%);z-index:11;padding:7px 16px;
+    font-size:14px;display:none;max-width:94vw;text-align:center}
+  /* bottom toolbar */
+  #toolbar{position:fixed;left:6px;right:6px;bottom:6px;z-index:10;padding:6px}
+  #toolbar .btns{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+  button{background:#1c2a44;color:#e8eef6;border:1px solid rgba(150,180,220,.45);border-radius:8px;
+    padding:9px 13px;font-size:14px;cursor:pointer;white-space:nowrap}
+  button:active{background:#2a3d63}
+  button.on{background:#7a4a1e;border-color:#ffb35c;color:#ffe2bd}
+  button:disabled{opacity:.4}
+  button.glow{border-color:#ffd35c;color:#ffe9a8;box-shadow:0 0 10px rgba(255,200,80,.55)}
+  #buildMenu{display:none;gap:6px;overflow-x:auto;padding:6px 0 2px}
+  #buildMenu.open{display:flex}
+  .bcard{min-width:104px;text-align:left;line-height:1.35}
+  .bcard small{display:block;color:#a9bdd6;font-size:11px}
+  .bcard .cost{color:#ffd9a0;font-size:12px}
+  /* info sheet */
+  #sheet{position:fixed;left:6px;right:6px;bottom:118px;z-index:12;padding:10px 14px;display:none;font-size:14px}
+  #sheet h3{margin:0 0 4px;font-size:16px}
+  #sheet .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+  #sheet .close{position:absolute;top:6px;right:8px;padding:2px 10px}
+  /* modal */
+  #modalWrap{position:fixed;inset:0;background:rgba(4,8,16,.72);z-index:20;display:none;
+    align-items:center;justify-content:center;padding:14px}
+  #modal{max-width:520px;width:100%;padding:18px;max-height:88vh;overflow-y:auto}
+  #modal h2{margin:0 0 8px;font-size:19px;color:#ffd9a0}
+  #modal p{line-height:1.65;font-size:14px}
+  #modal .choices{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  #modal .choices button{text-align:left;line-height:1.45;padding:11px 14px}
+  #modal .choices small{display:block;color:#a9bdd6}
+  /* title */
+  #title{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;background:radial-gradient(ellipse at 50% 65%,rgba(255,140,40,.20),rgba(5,10,20,.88) 65%);
+    text-align:center;padding:20px}
+  #title h1{font-size:44px;margin:0 0 6px;letter-spacing:.18em;text-shadow:0 2px 18px rgba(255,150,50,.5)}
+  #title p{color:#b9cbe2;line-height:1.8;font-size:14px;max-width:480px}
+  #title button{font-size:18px;padding:13px 42px;margin-top:14px;background:#7a4a1e;border-color:#ffb35c}
+  #title .sub{font-size:13px;padding:9px 22px;background:#1c2a44}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="scene"></div>
+
+<div id="hud" class="panel" style="display:none">
+  <div class="row">
+    <span><b id="hDay">1日目</b> / 100日</span>
+    <span class="temp" id="hTemp">-20℃</span>
+    <span id="hForecast" style="color:#a9bdd6"></span>
+    <span>石炭 <b id="hCoal">0</b></span>
+    <span>木材 <b id="hWood">0</b></span>
+    <span>食料 <b id="hFood">0</b></span>
+    <span>鉄 <b id="hSteel">0</b></span>
+    <span>蒸気コア <b id="hCore">0</b></span>
+  </div>
+  <div class="row" style="margin-top:3px">
+    <span>人口 <b id="hPop">0</b></span>
+    <span>労働可能 <b id="hFree">0</b></span>
+    <span>病人 <b id="hSick">0</b></span>
+    <span>住居 <b id="hHouse">0</b></span>
+    <span class="meter">希望 <span class="bar"><i id="hopeBar"></i></span><b id="hHope">0</b></span>
+    <span class="meter">不満 <span class="bar"><i id="disBar"></i></span><b id="hDis">0</b></span>
+  </div>
+</div>
+<div id="warn" class="panel"></div>
+<div id="toast" class="panel"></div>
+
+<div id="sheet" class="panel"></div>
+
+<div id="toolbar" class="panel" style="display:none">
+  <div id="buildMenu"></div>
+  <div class="btns">
+    <button id="btnBuild">建設</button>
+    <button id="btnRoad">道路</button>
+    <button id="btnDemo">撤去</button>
+    <button id="btnGen">大炉</button>
+    <button id="btnLaw">法令</button>
+    <button id="btnExplore">探索隊</button>
+    <button id="btnSpeed">▶ 1倍</button>
+    <button id="btnHelp">遊び方</button>
+  </div>
+</div>
+
+<div id="modalWrap"><div id="modal" class="panel"></div></div>
+
+<div id="title">
+  <h1>氷炉の街</h1>
+  <p>大炉を中心に、蜘蛛の巣状のマスへ街を築く。<br>
+  道路で大炉とつながった建物だけが働く。内側は暖かく、外側は蒸気ハブが要る。<br>
+  気温は-20℃から-80℃へ。91日目からは大嵐。100日生き延びろ。</p>
+  <button id="btnStart">始める</button>
+  <button id="btnContinue" class="sub" style="display:none">続きから</button>
+  <button id="btnNew" class="sub" style="display:none">最初からやり直す</button>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+/* ================= 定数・定義 ================= */
+const SAVE_KEY = 'hyoro-frost-3d-v1';
+const DAY_SEC = 12;
+const RINGS = [
+  { r0: 3.4,  r1: 5.6,  n: 8  },
+  { r0: 5.6,  r1: 8.0,  n: 12 },
+  { r0: 8.0,  r1: 10.6, n: 16 },
+  { r0: 10.6, r1: 13.4, n: 20 },
+];
+const SPECIAL = { // "ring-sector" -> 種別
+  '3-2':'coal','3-9':'coal','3-15':'coal','2-5':'coal',
+  '2-1':'forest','2-7':'forest','2-11':'forest',
+  '3-5':'forest','3-12':'forest','3-18':'forest',
+};
+const BUILDINGS = {
+  tent: { name:'住居',   img:'tent.webp', glb:null, cost:{wood:15},          workers:0,  cap:10,
+          desc:'10人が住める。暖かい内側に建てるのが基本。' },
+  coal: { name:'炭鉱',   img:'coal.webp', glb:null, cost:{wood:25,steel:5},  workers:10, prod:{coal:26},
+          only:'coal', desc:'炭層のマス限定。石炭を掘る。' },
+  wood: { name:'製材所', img:'wood.webp', glb:null, cost:{wood:10},          workers:8,  prod:{wood:18},
+          only:'forest', desc:'凍結林のマス限定。伐り尽くすと林は消える。' },
+  food: { name:'狩猟小屋', img:'food.webp', glb:null, cost:{wood:20},        workers:6,  prod:{food:16},
+          desc:'雪原で食料を獲る。' },
+  steel:{ name:'鉄鉱山', img:'coal.webp', glb:null, cost:{wood:30,steel:5},  workers:10, prod:{steel:7},
+          minRing:2, desc:'外側のマス（3層目以降）に建設。鉄を掘る。' },
+  med:  { name:'医療所', img:'med.webp',  glb:null, cost:{wood:25,steel:10}, workers:5,  heal:6,
+          desc:'病人を治療する。暖かい場所でないと働けない。' },
+  hub:  { name:'蒸気ハブ', img:'hub.webp', glb:null, cost:{steel:20,core:1}, workers:0,  hub:true,
+          desc:'周囲を暖める。蒸気コア1個が必要。石炭を少し消費。' },
+};
+const LAWS = [
+  { id:'emergency', name:'緊急シフト', desc:'生産+25%。不満がじわじわ増える。' },
+  { id:'child',     name:'児童労働',   desc:'労働可能人口+15%。希望が下がる。' },
+  { id:'soup',      name:'薄いスープ', desc:'食料消費-35%。不満が増える。' },
+  { id:'radical',   name:'過激な治療', desc:'医療所の治療量2倍。たまに死者が出る。' },
+  { id:'burial',    name:'雪中葬',     desc:'死者による希望低下を半分にする。' },
+  { id:'order',     name:'秩序の維持', desc:'不満の上昇を半分にする。' },
+  { id:'faith',     name:'信仰の集い', desc:'希望が毎日少し回復する。' },
+  { id:'extra',     name:'追加配給',   desc:'食料消費+30%。希望が回復し不満が下がる。' },
+];
+const EXPLORE_SPOTS = ['輸送船の残骸','見捨てられた集落','生存者の野営地','補給倉庫','氷の洞窟','難民の列'];
+
+/* ================= 状態 ================= */
+let S = null;
+function newState(){
+  return {
+    day:1, tick:0, speed:1, paused:false, over:false, won:false,
+    res:{ coal:170, wood:130, food:90, steel:25, core:1 },
+    pop:80, sick:0, hope:55, dis:20,
+    genLevel:1, overdrive:false, pressure:0,
+    buildings:{}, roads:[], forest:{},
+    laws:[], lastLawDay:-99, explore:null, exploreIdx:0,
+    dissentDone:{}, dead:0,
+  };
+}
+for (const k in SPECIAL) if (SPECIAL[k]==='forest') { /* 初期化は startGame で */ }
+
+/* ================= Three.js 基本 ================= */
+const container = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x16233c);
+scene.fog = new THREE.Fog(0x16233c, 34, 85);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 300);
+camera.position.set(0, 26, 30);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.46;
+controls.minDistance = 8;
+controls.maxDistance = 60;
+controls.target.set(0, 0, 0);
+// 1本指:回転 / 2本指:ピンチズーム+ドラッグ移動（OrbitControls標準）
+
+scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x33415e, 0.95));
+const sun = new THREE.DirectionalLight(0xffe0b8, 1.6);
+sun.position.set(18, 30, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left=-22; sun.shadow.camera.right=22;
+sun.shadow.camera.top=22; sun.shadow.camera.bottom=-22;
+scene.add(sun);
+const fireLight = new THREE.PointLight(0xff8c3a, 60, 26, 1.8);
+fireLight.position.set(0, 4.5, 0);
+scene.add(fireLight);
+
+/* 雪原（手続きテクスチャ） */
+function snowTexture(){
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#dfe9f4'; g.fillRect(0,0,512,512);
+  for (let i=0;i<9000;i++){
+    const x=Math.random()*512, y=Math.random()*512, r=Math.random()*2.2+0.4;
+    g.fillStyle = Math.random()<0.5 ? 'rgba(255,255,255,.55)' : 'rgba(165,185,210,.35)';
+    g.beginPath(); g.arc(x,y,r,0,7); g.fill();
+  }
+  for (let i=0;i<130;i++){ // 風紋
+    g.strokeStyle='rgba(170,195,225,.28)'; g.lineWidth=Math.random()*2+0.6;
+    const y=Math.random()*512; g.beginPath(); g.moveTo(0,y);
+    g.bezierCurveTo(150,y+Math.random()*22-11, 350,y+Math.random()*22-11, 512,y); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(9,9);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(60, 64),
+  new THREE.MeshStandardMaterial({ map:snowTexture(), roughness:0.95, metalness:0 })
+);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+/* 降雪 */
+const SNOW_N = 1400;
+const snowPos = new Float32Array(SNOW_N*3);
+for (let i=0;i<SNOW_N;i++){
+  snowPos[i*3]   = (Math.random()-0.5)*90;
+  snowPos[i*3+1] = Math.random()*34;
+  snowPos[i*3+2] = (Math.random()-0.5)*90;
+}
+const snowGeo = new THREE.BufferGeometry();
+snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos,3));
+const snowfall = new THREE.Points(snowGeo, new THREE.PointsMaterial({
+  color:0xffffff, size:0.14, transparent:true, opacity:0.85, depthWrite:false }));
+scene.add(snowfall);
+
+/* ================= マス（蜘蛛の巣） ================= */
+const cells = [];
+const cellById = {};
+function wedgeGeometry(r0, r1, a0, a1, y){
+  const seg = Math.max(2, Math.ceil((a1-a0)/0.12));
+  const pos = [], idx = [];
+  for (let i=0;i<=seg;i++){
+    const a = a0 + (a1-a0)*i/seg, c = Math.cos(a), s = Math.sin(a);
+    pos.push(r0*c, y, r0*s, r1*c, y, r1*s);
+    if (i<seg){ const b=i*2; idx.push(b,b+1,b+2, b+1,b+3,b+2); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  return geo;
+}
+const gridGroup = new THREE.Group(); gridGroup.visible = false; scene.add(gridGroup);
+const pickMeshes = [];
+
+RINGS.forEach((ring, ri) => {
+  for (let si=0; si<ring.n; si++){
+    const a0 = si/ring.n*Math.PI*2, a1 = (si+1)/ring.n*Math.PI*2;
+    const am = (a0+a1)/2, rm = (ring.r0+ring.r1)/2;
+    const id = ri+'-'+si;
+    const cell = {
+      id, ring:ri, sector:si, a0, a1, am, rm,
+      x: rm*Math.cos(am), z: rm*Math.sin(am),
+      width: 2*rm*Math.sin((a1-a0)/2), depth: ring.r1-ring.r0,
+      special: SPECIAL[id] || null, neighbors:[],
+    };
+    cells.push(cell); cellById[id] = cell;
+
+    // 枠線（建設時のみ表示）
+    const pts = [];
+    const seg = 10;
+    for (let i=0;i<=seg;i++){ const a=a0+(a1-a0)*i/seg; pts.push(new THREE.Vector3(ring.r0*Math.cos(a),0.06,ring.r0*Math.sin(a))); }
+    for (let i=seg;i>=0;i--){ const a=a0+(a1-a0)*i/seg; pts.push(new THREE.Vector3(ring.r1*Math.cos(a),0.06,ring.r1*Math.sin(a))); }
+    const line = new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color:0x9fd0ff, transparent:true, opacity:0.5 }));
+    gridGroup.add(line);
+
+    // 特殊マスの色付け
+    if (cell.special){
+      const tint = new THREE.Mesh(
+        wedgeGeometry(ring.r0+0.08, ring.r1-0.08, a0+0.015, a1-0.015, 0.035),
+        new THREE.MeshBasicMaterial({ color: cell.special==='coal'?0x2c2c34:0x2e5d43,
+          transparent:true, opacity:0.55, depthWrite:false }));
+      gridGroup.add(tint);
+    }
+    // ピッキング用（不可視）
+    const pick = new THREE.Mesh(
+      wedgeGeometry(ring.r0, ring.r1, a0, a1, 0.05),
+      new THREE.MeshBasicMaterial({ visible:false }));
+    pick.userData.cellId = id;
+    scene.add(pick); pickMeshes.push(pick);
+    cell.pick = pick;
+  }
+});
+for (const a of cells) for (const b of cells){
+  if (a===b) continue;
+  // 同じ層の左右、または隣の層で角度範囲が重なるマスを隣接とする
+  const sameRing = a.ring===b.ring &&
+    (Math.abs(a.sector-b.sector)===1 || Math.abs(a.sector-b.sector)===RINGS[a.ring].n-1);
+  let angDiff = Math.abs(a.am-b.am); angDiff = Math.min(angDiff, Math.PI*2-angDiff);
+  const adjRing = Math.abs(a.ring-b.ring)===1 &&
+    angDiff < (Math.PI/RINGS[a.ring].n + Math.PI/RINGS[b.ring].n);
+  if (sameRing || adjRing) a.neighbors.push(b.id);
+}
+// ハイライト
+const highlight = new THREE.Mesh(new THREE.BufferGeometry(),
+  new THREE.MeshBasicMaterial({ color:0xffc46b, transparent:true, opacity:0.4, depthWrite:false, side:THREE.DoubleSide }));
+highlight.visible = false; scene.add(highlight);
+function showHighlight(cell){
+  const ring = RINGS[cell.ring];
+  highlight.geometry.dispose();
+  highlight.geometry = wedgeGeometry(ring.r0+0.05, ring.r1-0.05, cell.a0+0.01, cell.a1-0.01, 0.07);
+  highlight.visible = true;
+}
+
+/* 特殊マスの小道具（炭の岩・凍結林の木） */
+const propGroup = new THREE.Group(); scene.add(propGroup);
+const treeMat = new THREE.MeshStandardMaterial({ color:0x2c4a3e, roughness:1 });
+const trunkMat = new THREE.MeshStandardMaterial({ color:0x4a3826, roughness:1 });
+const coalMat = new THREE.MeshStandardMaterial({ color:0x1d1d24, roughness:0.55, metalness:0.25 });
+function scatterProps(cell){
+  const g = new THREE.Group();
+  const n = cell.special==='forest' ? 7 : 5;
+  for (let i=0;i<n;i++){
+    const a = cell.a0 + (cell.a1-cell.a0)*(0.15+0.7*Math.random());
+    const r = RINGS[cell.ring].r0 + (RINGS[cell.ring].r1-RINGS[cell.ring].r0)*(0.18+0.64*Math.random());
+    const x = r*Math.cos(a), z = r*Math.sin(a);
+    if (cell.special==='forest'){
+      const h = 1.1+Math.random()*0.9;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,0.35,6), trunkMat);
+      trunk.position.set(x,0.17,z);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.34,h,8), treeMat);
+      cone.position.set(x,0.3+h/2,z); cone.castShadow = true;
+      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(0.2,h*0.45,8),
+        new THREE.MeshStandardMaterial({color:0xe8f0f8,roughness:1}));
+      snowCap.position.set(x,0.3+h*0.78,z);
+      g.add(trunk, cone, snowCap);
+    } else {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28+Math.random()*0.3), coalMat);
+      rock.position.set(x,0.2,z);
+      rock.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);
+      rock.castShadow = true;
+      g.add(rock);
+    }
+  }
+  g.userData.cellId = cell.id;
+  propGroup.add(g);
+  cell.props = g;
+}
+cells.filter(c=>c.special).forEach(scatterProps);
+
+/* 道路（円周の弧＋放射線） */
+const roadMat = new THREE.MeshStandardMaterial({ color:0x6b5a48, roughness:1 });
+const roadGroup = new THREE.Group(); scene.add(roadGroup);
+const roadMeshes = {};
+function roadMesh(cell){
+  if (roadMeshes[cell.id]) return roadMeshes[cell.id];
+  const ring = RINGS[cell.ring];
+  const g = new THREE.Group();
+  const arc = new THREE.Mesh(wedgeGeometry(cell.rm-0.42, cell.rm+0.42, cell.a0, cell.a1, 0.045), roadMat);
+  arc.receiveShadow = true;
+  const radLen = ring.r1-ring.r0+0.6;
+  const rad = new THREE.Mesh(new THREE.BoxGeometry(radLen, 0.05, 0.8), roadMat);
+  rad.position.set(cell.x, 0.025, cell.z);
+  rad.rotation.y = -cell.am;
+  rad.receiveShadow = true;
+  g.add(arc, rad); g.visible = false;
+  roadGroup.add(g);
+  roadMeshes[cell.id] = g;
+  return g;
+}
+cells.forEach(roadMesh);
+
+/* ================= 大炉（gen.glb） ================= */
+const genGroup = new THREE.Group(); scene.add(genGroup);
+{
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(3.3,3.5,0.35,40),
+    new THREE.MeshStandardMaterial({ color:0x4c4238, roughness:0.9 }));
+  base.position.y = 0.17; base.receiveShadow = true;
+  genGroup.add(base);
+}
+new GLTFLoader().load('gen.glb', gltf => {
+  const m = gltf.scene;
+  const box = new THREE.Box3().setFromObject(m);
+  const size = box.getSize(new THREE.Vector3());
+  const scale = 6.2 / Math.max(size.x, size.z);      // 底円盤を直径6.2に
+  m.scale.setScalar(scale);
+  m.position.y = 0.3 - box.min.y*scale;              // 原点=底中心の前提
+  m.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; } });
+  genGroup.add(m);
+}, undefined, () => { // 読めなければ画像スプライトで代替
+  const tex = new THREE.TextureLoader().load('gen.webp');
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true }));
+  sp.scale.set(6.4, 6.4, 1); sp.position.y = 3.2;
+  genGroup.add(sp);
+});
+
+/* ================= 建物ビジュアル =================
+   BUILDINGS[type].glb にパスを入れればGLB、無ければ画像スプライト。
+   後からGLBが揃ったら glb:'tent.glb' のように差し替えるだけでよい。 */
+const texLoader = new THREE.TextureLoader();
+const spriteTex = {};
+for (const t in BUILDINGS){
+  spriteTex[t] = texLoader.load(BUILDINGS[t].img);
+  spriteTex[t].colorSpace = THREE.SRGBColorSpace;
+}
+const buildingGroup = new THREE.Group(); scene.add(buildingGroup);
+const buildingMeshes = {};
+function makeBuildingVisual(cell, type){
+  removeBuildingVisual(cell.id);
+  const def = BUILDINGS[type];
+  const g = new THREE.Group();
+  g.position.set(cell.x, 0, cell.z);
+  const fit = Math.min(cell.width, cell.depth) * 0.96;
+  // 台座（マスに収める）
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(fit*0.52, fit*0.56, 0.14, 24),
+    new THREE.MeshStandardMaterial({ color:0x8fa3ba, roughness:1 }));
+  pad.position.y = 0.07; pad.receiveShadow = true;
+  g.add(pad);
+  if (def.glb){
+    new GLTFLoader().load(def.glb, gltf => {
+      const m = gltf.scene;
+      const box = new THREE.Box3().setFromObject(m);
+      const size = box.getSize(new THREE.Vector3());
+      const s = fit / Math.max(size.x, size.z);
+      m.scale.setScalar(s);
+      m.position.y = 0.14 - box.min.y*s;
+      m.rotation.y = -cell.am + Math.PI/2;
+      m.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; } });
+      g.add(m);
+    });
+  } else {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:spriteTex[type], transparent:true }));
+    const h = fit * 1.05;
+    sp.scale.set(fit, h, 1);
+    sp.position.y = 0.14 + h/2;
+    sp.userData.cellId = cell.id;
+    g.add(sp);
+    pickMeshes.push(sp);
+  }
+  buildingGroup.add(g);
+  buildingMeshes[cell.id] = g;
+  return g;
+}
+function removeBuildingVisual(cellId){
+  const g = buildingMeshes[cellId];
+  if (!g) return;
+  g.traverse(o=>{
+    const i = pickMeshes.indexOf(o);
+    if (i>=0) pickMeshes.splice(i,1);
+  });
+  buildingGroup.remove(g);
+  delete buildingMeshes[cellId];
+}
+
+/* ================= ゲームロジック補助 ================= */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const hasLaw = id => S.laws.includes(id);
+
+function tempOf(day){
+  if (day >= 91) return -80;
+  return Math.round(-20 - (day-1) * (50/89));
+}
+function connectedRoads(){
+  const roads = new Set(S.roads);
+  const seen = new Set();
+  const queue = [];
+  for (const id of roads) if (cellById[id].ring===0){ seen.add(id); queue.push(id); }
+  while (queue.length){
+    const cur = cellById[queue.pop()];
+    for (const nb of cur.neighbors)
+      if (roads.has(nb) && !seen.has(nb)){ seen.add(nb); queue.push(nb); }
+  }
+  return seen;
+}
+function isConnected(cell, conn){
+  if (cell.ring===0) return true;               // 大炉に隣接
+  return cell.neighbors.some(id=>conn.has(id)); // 接続済み道路に隣接
+}
+function heatRing(){
+  if (S.genLevel===0 || S.res.coal<=0) return -1;
+  return S.genLevel + (S.overdrive?1:0); // Lv1→1層目まで暖かい
+}
+function warmth(cell, conn){
+  let w = 0;
+  const hr = heatRing();
+  if (cell.ring <= hr) w = 2;
+  else if (cell.ring === hr+1) w = 1;
+  for (const id in S.buildings){
+    if (S.buildings[id].type !== 'hub') continue;
+    const hc = cellById[id];
+    if (!isConnected(hc, conn)) continue;
+    const d = Math.hypot(cell.x-hc.x, cell.z-hc.z);
+    if (d < 4.4) w = Math.max(w,2);
+    else if (d < 6.2) w = Math.max(w,1);
+  }
+  return w; // 2=暖かい 1=肌寒い 0=凍結
+}
+function housingCap(){
+  let cap = 0;
+  for (const id in S.buildings) if (S.buildings[id].type==='tent') cap += BUILDINGS.tent.cap;
+  return cap;
+}
+function assignedWorkers(){
+  let n = 0;
+  for (const id in S.buildings) n += S.buildings[id].workers;
+  return n;
+}
+function workerPool(){
+  let pool = S.pop - S.sick - (S.explore ? 5 : 0);
+  if (hasLaw('child')) pool += Math.floor(S.pop*0.15);
+  return Math.max(0, pool);
+}
+function freeWorkers(){ return Math.max(0, workerPool() - assignedWorkers()); }
+function canAfford(cost){
+  for (const k in cost) if (S.res[k] < cost[k]) return false;
+  return true;
+}
+function pay(cost){ for (const k in cost) S.res[k] -= cost[k]; }
+function costText(cost){
+  const names = {wood:'木材',steel:'鉄',core:'コア',coal:'石炭',food:'食料'};
+  return Object.entries(cost).map(([k,v])=>names[k]+v).join(' ');
+}
+function buildingActive(cell, conn){
+  const b = S.buildings[cell.id];
+  if (!b) return false;
+  if (!isConnected(cell, conn)) return false;
+  if (warmth(cell, conn)===0 && b.type!=='tent') return false;
+  return true;
+}
+
+/* ================= UI ================= */
+let mode = null;        // 'build' | 'road' | 'demo' | null
+let buildType = null;
+let toastTimer = null;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.style.display='none', 2600);
+}
+function setMode(m){
+  mode = (mode===m) ? null : m;
+  gridGroup.visible = !!mode;                 // 建設・道路・撤去時だけマス線
+  $('buildMenu').classList.toggle('open', mode==='build');
+  $('btnBuild').classList.toggle('on', mode==='build');
+  $('btnRoad').classList.toggle('on', mode==='road');
+  $('btnDemo').classList.toggle('on', mode==='demo');
+  if (mode!=='build') buildType = null;
+  refreshBuildMenu();
+  if (mode==='road') toast('道路を引くマスをタップ（木材2）。大炉からつながった道路だけが機能する');
+  if (mode==='demo') toast('撤去する建物・道路をタップ');
+}
+function refreshBuildMenu(){
+  const menu = $('buildMenu');
+  menu.innerHTML = '';
+  for (const type in BUILDINGS){
+    const def = BUILDINGS[type];
+    const b = document.createElement('button');
+    b.className = 'bcard' + (buildType===type ? ' on' : '');
+    b.innerHTML = def.name + '<span class="cost">' + costText(def.cost) + '</span><small>' + def.desc + '</small>';
+    b.disabled = !canAfford(def.cost);
+    b.onclick = ()=>{ buildType = type; refreshBuildMenu(); toast(def.name+'を建てるマスをタップ'); };
+    menu.appendChild(b);
+  }
+}
+$('btnBuild').onclick = ()=>setMode('build');
+$('btnRoad').onclick  = ()=>setMode('road');
+$('btnDemo').onclick  = ()=>setMode('demo');
+$('btnGen').onclick   = ()=>showGenSheet();
+$('btnLaw').onclick   = ()=>showLaws(true);
+$('btnExplore').onclick = ()=>dispatchExplore();
+$('btnSpeed').onclick = ()=>{
+  if (S.paused){ S.paused=false; S.speed=1; }
+  else if (S.speed===1) S.speed=3;
+  else { S.paused=true; }
+  $('btnSpeed').textContent = S.paused ? '⏸ 停止中' : (S.speed===1 ? '▶ 1倍' : '⏩ 3倍');
+};
+$('btnHelp').onclick = ()=>showModal('遊び方',
+  '<p>・<b>建設</b>：建物を選んでマスをタップ。マス線は建設中だけ見える。<br>' +
+  '・<b>道路</b>：円周と放射線に沿って引く。大炉まで道路でつながった建物だけが働く（最内層は大炉に隣接するので道路不要）。<br>' +
+  '・<b>暖房</b>：内側ほど暖かい。大炉の火力を上げるか、蒸気ハブで外側を暖める。凍結した建物は止まる。<br>' +
+  '・<b>炭鉱</b>は炭層（黒いマス）、<b>製材所</b>は凍結林（緑のマス）限定。林は伐り尽くすと消える。<br>' +
+  '・<b>法令</b>は4日に1回署名できる。取り消し不可。<br>' +
+  '・<b>探索隊</b>は5人を派遣し、数日後に資源や生存者、蒸気コアを持ち帰る。<br>' +
+  '・91日目から大嵐（-80℃）。100日生存で勝利。人口30未満・希望0・不満100で敗北。<br>' +
+  '・操作：1本指で回転、ピンチでズーム、2本指ドラッグで移動。</p>',
+  [{ label:'閉じる', fn:null }]);
+
+function showModal(title, html, choices){
+  $('modal').innerHTML = '<h2>'+title+'</h2>' + html + '<div class="choices"></div>';
+  const box = $('modal').querySelector('.choices');
+  for (const c of choices){
+    const b = document.createElement('button');
+    b.innerHTML = c.label + (c.sub ? '<small>'+c.sub+'</small>' : '');
+    b.onclick = ()=>{ hideModal(); if (c.fn) c.fn(); };
+    box.appendChild(b);
+  }
+  $('modalWrap').style.display = 'flex';
+}
+function hideModal(){ $('modalWrap').style.display = 'none'; }
+
+function showSheet(html){
+  const sh = $('sheet');
+  sh.innerHTML = '<button class="close" onclick="document.getElementById(\'sheet\').style.display=\'none\'">×</button>' + html;
+  sh.style.display = 'block';
+}
+function showGenSheet(){
+  const coalUse = [0,18,30,45][S.genLevel] * (S.overdrive?1.8:1);
+  showSheet(
+    '<h3>大炉（ジェネレーター）</h3>' +
+    '<div>火力 Lv' + S.genLevel + ' ／ 石炭消費 約' + Math.round(coalUse) + '/日' +
+    (S.overdrive ? ' ／ <b style="color:#ffb3b3">過負荷中 圧力' + Math.round(S.pressure) + '%</b>' : '') + '</div>' +
+    '<div style="color:#a9bdd6;font-size:13px">火力を上げると暖房範囲が広がる。過負荷はさらに1層広がるが石炭1.8倍、圧力が限界を超えると爆発する。</div>' +
+    '<div class="row">' +
+    [0,1,2,3].map(l=>'<button data-gen="'+l+'" class="'+(S.genLevel===l?'on':'')+'">火力'+l+'</button>').join('') +
+    '<button id="btnOver" class="'+(S.overdrive?'on':'')+'">過負荷 '+(S.overdrive?'ON':'OFF')+'</button></div>');
+  $('sheet').querySelectorAll('[data-gen]').forEach(b=>b.onclick=()=>{
+    S.genLevel = +b.dataset.gen; showGenSheet(); updateHUD(); save();
+  });
+  $('btnOver').onclick = ()=>{ S.overdrive = !S.overdrive; showGenSheet(); save(); };
+}
+function showBuildingSheet(cell){
+  const b = S.buildings[cell.id];
+  if (!b) return;
+  const def = BUILDINGS[b.type];
+  const conn = connectedRoads();
+  const w = warmth(cell, conn);
+  const status = !isConnected(cell,conn) ? '道路がつながっていない'
+    : w===0 && b.type!=='tent' ? '凍結して停止中'
+    : w===1 ? '肌寒い（効率半分）' : '稼働中';
+  let extra = '';
+  if (b.type==='wood') extra = '<div>残りの林：約' + Math.max(0,Math.round(S.forest[cell.id]||0)) + '</div>';
+  if (b.type==='tent') extra = '<div>収容 ' + def.cap + '人 ／ 暖かさ：' + ['凍結','肌寒い','暖かい'][w] + '</div>';
+  showSheet(
+    '<h3>' + def.name + '</h3><div>' + status + '</div>' + extra +
+    (def.workers ? '<div class="row">人員 <b>' + b.workers + ' / ' + def.workers + '</b>' +
+      '<button id="wMinus">−</button><button id="wPlus">＋</button>' +
+      '<button id="wFull">満員にする</button></div>' : '') +
+    '<div class="row"><button id="bDemo">解体（木材半分返却）</button></div>');
+  if (def.workers){
+    $('wMinus').onclick = ()=>{ b.workers=Math.max(0,b.workers-1); showBuildingSheet(cell); updateHUD(); save(); };
+    $('wPlus').onclick  = ()=>{ if (freeWorkers()>0) b.workers=Math.min(def.workers,b.workers+1); showBuildingSheet(cell); updateHUD(); save(); };
+    $('wFull').onclick  = ()=>{ const add=Math.min(def.workers-b.workers, freeWorkers()); b.workers+=add; showBuildingSheet(cell); updateHUD(); save(); };
+  }
+  $('bDemo').onclick = ()=>{ demolish(cell); $('sheet').style.display='none'; };
+}
+function showCellSheet(cell){
+  const conn = connectedRoads();
+  const w = warmth(cell, conn);
+  const specialName = cell.special==='coal' ? '炭層（炭鉱が建てられる）'
+    : cell.special==='forest' ? '凍結林（製材所が建てられる、残り約'+Math.max(0,Math.round(S.forest[cell.id]||0))+'）' : '空きマス';
+  showSheet('<h3>' + (cell.ring+1) + '層目のマス</h3><div>' + specialName + '</div>' +
+    '<div>暖かさ：' + ['凍結','肌寒い','暖かい'][w] + ' ／ 道路接続：' + (isConnected(cell,conn)?'あり':'なし') + '</div>' +
+    '<div style="color:#a9bdd6;font-size:13px">建設ボタンから建物を選んで、このマスをタップ。</div>');
+}
+
+/* ================= 配置・撤去 ================= */
+function placeBuilding(cell, type){
+  const def = BUILDINGS[type];
+  if (S.buildings[cell.id]){ toast('すでに建物がある'); return; }
+  if (def.only && cell.special!==def.only){
+    toast(def.name+'は'+(def.only==='coal'?'炭層':'凍結林')+'のマスにしか建てられない'); return;
+  }
+  if (def.minRing && cell.ring < def.minRing){ toast(def.name+'は外側（'+(def.minRing+1)+'層目以降）に建てる'); return; }
+  if (!canAfford(def.cost)){ toast('資源が足りない（'+costText(def.cost)+'）'); return; }
+  pay(def.cost);
+  S.buildings[cell.id] = { type, workers:0 };
+  makeBuildingVisual(cell, type);
+  if (cell.props && type!=='wood') cell.props.visible = false;
+  toast(def.name+'を建設した' + (isConnected(cell,connectedRoads())?'':'。道路をつなげないと働かない'));
+  refreshBuildMenu(); updateHUD(); save();
+}
+function demolish(cell){
+  const b = S.buildings[cell.id];
+  if (b){
+    const def = BUILDINGS[b.type];
+    if (def.cost.wood) S.res.wood += Math.floor(def.cost.wood/2);
+    delete S.buildings[cell.id];
+    removeBuildingVisual(cell.id);
+    if (cell.props) cell.props.visible = !(cell.special==='forest' && (S.forest[cell.id]||0)<=0);
+    toast(def.name+'を解体した');
+  } else if (S.roads.includes(cell.id)){
+    S.roads = S.roads.filter(id=>id!==cell.id);
+    roadMeshes[cell.id].visible = false;
+    toast('道路を撤去した');
+  } else { toast('撤去するものがない'); return; }
+  updateHUD(); save();
+}
+function placeRoad(cell){
+  if (S.roads.includes(cell.id)){ toast('すでに道路がある'); return; }
+  if (S.res.wood < 2){ toast('木材が足りない（道路は木材2）'); return; }
+  S.res.wood -= 2;
+  S.roads.push(cell.id);
+  roadMeshes[cell.id].visible = true;
+  updateHUD(); save();
+}
+
+/* タップ判定（ドラッグと区別） */
+const raycaster = new THREE.Raycaster();
+let downPos = null, downTime = 0;
+renderer.domElement.addEventListener('pointerdown', e=>{
+  downPos = [e.clientX, e.clientY]; downTime = performance.now();
+});
+renderer.domElement.addEventListener('pointerup', e=>{
+  if (!downPos || !S || S.over) return;
+  const moved = Math.hypot(e.clientX-downPos[0], e.clientY-downPos[1]);
+  downPos = null;
+  if (moved > 8 || performance.now()-downTime > 450) return;
+  const ndc = new THREE.Vector2(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1);
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(pickMeshes, false);
+  // 大炉タップ
+  const genHit = raycaster.intersectObject(genGroup, true);
+  if (genHit.length && (!hits.length || genHit[0].distance < hits[0].distance)){
+    showGenSheet(); return;
+  }
+  if (!hits.length) return;
+  const cell = cellById[hits[0].object.userData.cellId];
+  if (!cell) return;
+  showHighlight(cell);
+  if (mode==='build'){
+    if (!buildType){ toast('先に建物を選んで'); return; }
+    placeBuilding(cell, buildType);
+  } else if (mode==='road'){
+    placeRoad(cell);
+  } else if (mode==='demo'){
+    demolish(cell);
+  } else if (S.buildings[cell.id]){
+    showBuildingSheet(cell);
+  } else {
+    showCellSheet(cell);
+  }
+});
+
+/* ================= 法令・探索・イベント ================= */
+function showLaws(manual){
+  const remain = LAWS.filter(l=>!hasLaw(l.id));
+  const cd = 4 - (S.day - S.lastLawDay);
+  if (!remain.length){ if (manual) toast('署名できる法令はもうない'); return; }
+  if (cd > 0){ if (manual) toast('次の法令まであと'+cd+'日'); return; }
+  const picks = remain.slice(0,3);
+  showModal('法令の書',
+    '<p>4日に1回、1つだけ署名できる。取り消しはできない。</p>' +
+    (S.laws.length ? '<p>署名済み：'+S.laws.map(id=>LAWS.find(l=>l.id===id).name).join('、')+'</p>' : ''),
+    picks.map(l=>({ label:l.name, sub:l.desc, fn:()=>{
+      S.laws.push(l.id); S.lastLawDay = S.day;
+      toast('「'+l.name+'」に署名した'); updateHUD(); save();
+    }})).concat([{ label:'今は署名しない', fn:null }]));
+}
+function dispatchExplore(){
+  if (S.explore){ toast('探索隊は出発中（あと'+S.explore.days+'日）'); return; }
+  if (workerPool() - assignedWorkers() < 5 && S.pop < 40){ toast('人を出せる余裕がない'); return; }
+  const spot = EXPLORE_SPOTS[S.exploreIdx % EXPLORE_SPOTS.length];
+  S.exploreIdx++;
+  S.explore = { spot, days:3 };
+  toast('探索隊5人が「'+spot+'」へ出発した');
+  updateHUD(); save();
+}
+function exploreReturn(){
+  const spot = S.explore.spot;
+  S.explore = null;
+  const r = Math.random();
+  let msg;
+  if (r < 0.22){ S.res.core += 1; S.res.steel += 15; msg = '蒸気コア1個と鉄15を持ち帰った。'; }
+  else if (r < 0.45){ const n = 8+Math.floor(Math.random()*10); S.pop += n; msg = '生存者'+n+'人を連れて帰った。'; }
+  else if (r < 0.7){ S.res.food += 60; S.res.wood += 40; msg = '食料60と木材40を持ち帰った。'; }
+  else if (r < 0.9){ S.res.coal += 90; msg = '石炭90を持ち帰った。'; }
+  else { S.pop = Math.max(0,S.pop-3); msg = '吹雪で3人が戻らなかった。収穫もない。'; }
+  S.hope = clamp(S.hope+4,0,100);
+  showModal('探索隊の帰還', '<p>「'+spot+'」から探索隊が帰った。'+msg+'</p>',
+    [{ label:'わかった', fn:null }]);
+}
+function dissentEvent(){
+  showModal('離反派の動き',
+    '<p>「この街はもう持たない。南へ行くべきだ」と訴える一派が集会を開いている。放っておけば街は割れる。</p>',
+    [
+      { label:'武力で鎮圧する', sub:'不満+15、希望-10', fn:()=>{ S.dis=clamp(S.dis+15,0,100); S.hope=clamp(S.hope-10,0,100); } },
+      { label:'食料を配ってなだめる', sub:'食料-40、希望+10、不満-10', fn:()=>{
+          S.res.food=Math.max(0,S.res.food-40); S.hope=clamp(S.hope+10,0,100); S.dis=clamp(S.dis-10,0,100); } },
+      { label:'去る者は追わない', sub:'人口-12、希望-5', fn:()=>{ S.pop=Math.max(0,S.pop-12); S.hope=clamp(S.hope-5,0,100); } },
+    ]);
+}
+
+/* ================= 日次シミュレーション ================= */
+function dailyTick(){
+  S.day++;
+  const conn = connectedRoads();
+  const temp = tempOf(S.day);
+  const storm = S.day >= 91;
+
+  // 大炉の石炭消費
+  let coalUse = [0,18,30,45][S.genLevel] * (S.overdrive?1.8:1);
+  if (S.genLevel>0){
+    if (S.res.coal >= coalUse) S.res.coal -= coalUse;
+    else { S.res.coal = 0; toast('石炭が尽きた。大炉が止まる'); }
+  }
+  if (S.overdrive && S.genLevel>0 && S.res.coal>0){
+    S.pressure += 34;
+    if (S.pressure >= 100){
+      S.pressure = 0; S.overdrive = false;
+      const dead = 3+Math.floor(Math.random()*5);
+      S.pop = Math.max(0, S.pop-dead); S.dead += dead;
+      S.hope = clamp(S.hope-12,0,100); S.dis = clamp(S.dis+10,0,100);
+      showModal('大炉の爆発', '<p>圧力に耐えきれず大炉が爆発した。'+dead+'人が死んだ。過負荷は解除された。</p>',
+        [{ label:'……', fn:null }]);
+    }
+  } else S.pressure = Math.max(0, S.pressure-25);
+
+  // 蒸気ハブの石炭
+  for (const id in S.buildings)
+    if (S.buildings[id].type==='hub' && isConnected(cellById[id],conn))
+      S.res.coal = Math.max(0, S.res.coal-4);
+
+  // 生産
+  let prodMul = hasLaw('emergency') ? 1.25 : 1;
+  for (const id in S.buildings){
+    const b = S.buildings[id], def = BUILDINGS[b.type], cell = cellById[id];
+    if (!def.prod || b.workers===0) continue;
+    if (!isConnected(cell,conn)) continue;
+    const w = warmth(cell,conn);
+    if (w===0) continue;
+    let eff = (b.workers/def.workers) * (w===1?0.5:1) * prodMul;
+    for (const k in def.prod){
+      let amount = def.prod[k]*eff;
+      if (b.type==='wood'){
+        const left = S.forest[id]||0;
+        amount = Math.min(amount, left);
+        S.forest[id] = left - amount;
+        if (S.forest[id] <= 0 && left > 0){
+          if (cell.props) cell.props.visible = false;
+          toast('凍結林を伐り尽くした。製材所はもう働けない');
+        }
+      }
+      S.res[k] += amount;
+    }
+  }
+
+  // 食料消費
+  let foodUse = S.pop * 0.38;
+  if (hasLaw('soup')) foodUse *= 0.65;
+  if (hasLaw('extra')) foodUse *= 1.3;
+  let hungry = false;
+  if (S.res.food >= foodUse) S.res.food -= foodUse;
+  else { S.res.food = 0; hungry = true; }
+
+  // 住居と病気
+  const cap = housingCap();
+  const homeless = Math.max(0, S.pop - cap);
+  let coldHomes = 0, chillyHomes = 0;
+  for (const id in S.buildings){
+    if (S.buildings[id].type!=='tent') continue;
+    const w = warmth(cellById[id],conn);
+    if (w===0) coldHomes += BUILDINGS.tent.cap;
+    else if (w===1) chillyHomes += BUILDINGS.tent.cap;
+  }
+  const coldRatio = S.pop ? Math.min(1,(homeless+coldHomes)/S.pop) : 0;
+  const chillyRatio = S.pop ? Math.min(1,chillyHomes/S.pop) : 0;
+  let newSick = S.pop * (coldRatio*0.10 + chillyRatio*0.035 + (storm?0.02:0) + (hungry?0.04:0));
+  S.sick = clamp(S.sick + newSick, 0, S.pop);
+
+  // 医療
+  let healCap = 0;
+  for (const id in S.buildings){
+    const b = S.buildings[id];
+    if (b.type!=='med' || b.workers===0) continue;
+    const cell = cellById[id];
+    if (!isConnected(cell,conn) || warmth(cell,conn)===0) continue;
+    healCap += BUILDINGS.med.heal * (b.workers/BUILDINGS.med.workers) * (hasLaw('radical')?2:1);
+  }
+  const healed = Math.min(S.sick, healCap);
+  S.sick -= healed;
+  if (hasLaw('radical') && healed>4 && Math.random()<0.25){
+    S.pop = Math.max(0,S.pop-1); S.dead++;
+  }
+  // 病死・凍死
+  const untreated = Math.max(0, S.sick - healCap);
+  let deaths = Math.floor(untreated*0.06 + homeless*(storm?0.05:0.015));
+  if (deaths>0){
+    deaths = Math.min(deaths, S.pop);
+    S.pop -= deaths; S.dead += deaths;
+    S.sick = Math.max(0, S.sick-deaths);
+    const hopeLoss = deaths*1.6 * (hasLaw('burial')?0.5:1);
+    S.hope = clamp(S.hope-hopeLoss,0,100);
+    toast(deaths+'人が死んだ');
+  }
+
+  // 希望・不満
+  let dHope = 0, dDis = 0;
+  if (homeless>0){ dHope -= 2.2; dDis += 2.4; }
+  if (coldRatio>0.25){ dHope -= 2.0; dDis += 2.2; }
+  if (hungry){ dHope -= 3.0; dDis += 3.4; }
+  if (S.sick > S.pop*0.2){ dHope -= 1.6; dDis += 1.8; }
+  if (hasLaw('emergency')) dDis += 0.9;
+  if (hasLaw('child')) dHope -= 0.5;
+  if (hasLaw('soup')) dDis += 0.8;
+  if (hasLaw('faith')) dHope += 1.1;
+  if (hasLaw('extra')){ dHope += 1.0; dDis -= 1.0; }
+  if (!homeless && !hungry && coldRatio<0.1){ dHope += 0.8; dDis -= 1.2; }
+  if (hasLaw('order') && dDis>0) dDis *= 0.5;
+  if (storm){ dHope -= 1.2; dDis += 1.0; }
+  S.hope = clamp(S.hope+dHope,0,100);
+  S.dis  = clamp(S.dis+dDis,0,100);
+
+  // 探索
+  if (S.explore){
+    S.explore.days--;
+    if (S.explore.days<=0) exploreReturn();
+  }
+  // 離反派
+  for (const d of [35,65]){
+    if (S.day===d && !S.dissentDone[d]){ S.dissentDone[d]=true; dissentEvent(); }
+  }
+  if (S.day===91) showModal('大嵐',
+    '<p>気温は-80℃に達した。ここから10日間、嵐が街を叩き続ける。石炭と食料と希望を守り抜け。</p>',
+    [{ label:'耐え抜く', fn:null }]);
+  // 法令の知らせ
+  if (S.day - S.lastLawDay >= 4 && LAWS.some(l=>!hasLaw(l.id)))
+    $('btnLaw').classList.add('glow');
+  else $('btnLaw').classList.remove('glow');
+
+  // 勝敗
+  if (S.day > 100){ endGame(true); return; }
+  if (S.pop < 30) return endGame(false,'人口が30人を割った。街は維持できない。');
+  if (S.hope <= 0) return endGame(false,'希望が尽きた。人々は大炉を離れた。');
+  if (S.dis >= 100) return endGame(false,'不満が爆発した。あなたは追放された。');
+
+  updateHUD(); save();
+}
+function endGame(won, reason){
+  S.over = true; S.won = won;
+  showModal(won ? '生存' : '陥落',
+    '<p>' + (won
+      ? '100日を生き延びた。嵐は過ぎ、空に薄く光が戻る。人口'+S.pop+'人、死者'+S.dead+'人。街は残った。'
+      : reason + '<br>'+S.day+'日目、人口'+S.pop+'人、死者'+S.dead+'人。') + '</p>',
+    [{ label:'最初からやり直す', fn:()=>{ localStorage.removeItem(SAVE_KEY); location.reload(); } }]);
+  save();
+}
+
+/* ================= HUD・セーブ ================= */
+function updateHUD(){
+  if (!S) return;
+  $('hDay').textContent = Math.min(S.day,100)+'日目';
+  const t = tempOf(S.day);
+  $('hTemp').textContent = t+'℃';
+  $('hTemp').className = 'temp' + (S.day>=91 ? ' storm' : '');
+  $('hForecast').textContent = S.day>=91 ? '大嵐' : '明日 '+tempOf(S.day+1)+'℃';
+  $('hCoal').textContent = Math.floor(S.res.coal);
+  $('hWood').textContent = Math.floor(S.res.wood);
+  $('hFood').textContent = Math.floor(S.res.food);
+  $('hSteel').textContent = Math.floor(S.res.steel);
+  $('hCore').textContent = S.res.core;
+  $('hPop').textContent = S.pop;
+  $('hFree').textContent = freeWorkers();
+  $('hSick').textContent = Math.floor(S.sick);
+  $('hHouse').textContent = housingCap()+'/'+S.pop;
+  $('hHope').textContent = Math.round(S.hope);
+  $('hDis').textContent = Math.round(S.dis);
+  $('hopeBar').style.width = S.hope+'%';
+  $('disBar').style.width = S.dis+'%';
+
+  const warns = [];
+  if (S.genLevel>0 && S.res.coal < 40) warns.push('石炭が少ない');
+  if (S.res.food < S.pop*0.38*2) warns.push('食料が少ない');
+  if (housingCap() < S.pop) warns.push('住居不足');
+  if (S.hope < 25) warns.push('希望が危険');
+  if (S.dis > 75) warns.push('不満が危険');
+  if (S.overdrive && S.pressure > 60) warns.push('大炉の圧力が危険');
+  const w = $('warn');
+  if (warns.length){ w.textContent = '⚠ ' + warns.join(' ／ '); w.style.display='block'; }
+  else w.style.display = 'none';
+  fireBase = S.genLevel===0 || S.res.coal<=0 ? 4 : 26 + S.genLevel*20 + (S.overdrive?26:0);
+}
+function save(){
+  if (!S) return;
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){}
+}
+function loadSave(){
+  try{
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (!s || typeof s.day!=='number') return null;
+    return s;
+  }catch(e){ return null; }
+}
+function applyStateToScene(){
+  for (const id in buildingMeshes) removeBuildingVisual(id);
+  for (const id in roadMeshes) roadMeshes[id].visible = S.roads.includes(id);
+  for (const id in S.buildings)
+    makeBuildingVisual(cellById[id], S.buildings[id].type);
+  for (const cell of cells){
+    if (!cell.props) continue;
+    const b = S.buildings[cell.id];
+    if (cell.special==='forest' && (S.forest[cell.id]||0)<=0) cell.props.visible = false;
+    else if (b && b.type!=='wood') cell.props.visible = false;
+    else cell.props.visible = true;
+  }
+}
+function startGame(state){
+  S = state;
+  if (!Object.keys(S.forest).length)
+    for (const k in SPECIAL) if (SPECIAL[k]==='forest') S.forest[k] = 320;
+  $('title').style.display = 'none';
+  $('hud').style.display = 'block';
+  $('toolbar').style.display = 'block';
+  applyStateToScene();
+  refreshBuildMenu();
+  updateHUD();
+  if (!Object.keys(S.buildings).length)
+    toast('まず住居と炭鉱を建てよう。建設ボタンから');
+}
+const saved = loadSave();
+if (saved && !saved.over){
+  $('btnContinue').style.display = 'block';
+  $('btnNew').style.display = 'block';
+  $('btnStart').style.display = 'none';
+}
+$('btnStart').onclick = ()=>startGame(newState());
+$('btnContinue').onclick = ()=>startGame(saved);
+$('btnNew').onclick = ()=>{ localStorage.removeItem(SAVE_KEY); startGame(newState()); };
+
+/* ================= ループ ================= */
+let last = performance.now(), dayTimer = 0, fireBase = 46;
+function animate(now){
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.1, (now-last)/1000); last = now;
+  controls.update();
+  // カメラのパン範囲制限
+  controls.target.x = clamp(controls.target.x,-16,16);
+  controls.target.z = clamp(controls.target.z,-16,16);
+  controls.target.y = 0;
+  // 降雪
+  const p = snowGeo.attributes.position.array;
+  const storm = S && S.day>=91;
+  for (let i=0;i<SNOW_N;i++){
+    p[i*3+1] -= dt*(storm?5.5:2.4);
+    p[i*3]   += dt*(storm?3.2:0.7);
+    if (p[i*3+1] < 0){ p[i*3+1] = 34; p[i*3] = (Math.random()-0.5)*90; }
+    if (p[i*3] > 46) p[i*3] = -46;
+  }
+  snowGeo.attributes.position.needsUpdate = true;
+  // 大炉の炎のゆらぎ
+  fireLight.intensity = fireBase * (0.9 + Math.random()*0.2);
+  // 日数進行
+  if (S && !S.paused && !S.over && $('modalWrap').style.display!=='flex'){
+    dayTimer += dt * S.speed;
+    if (dayTimer >= DAY_SEC){ dayTimer = 0; dailyTick(); }
+  }
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
