@@ -204,19 +204,19 @@ const SPECIAL = { // "ring-sector" -> 種別（マス数 9/15/21/27 に合わせ
   '3-6':'forest','3-16':'forest','3-25':'forest',
 };
 const BUILDINGS = {
-  tent: { name:'住居', size:0.98,   img:'tent.webp', glb:null, cost:{wood:15},          workers:0,  cap:10,
+  tent: { name:'住居', size:0.98,   img:'tent.webp', glb:null, cost:{wood:10},          workers:0,  cap:10,
           desc:'10人が住める。暖かい内側に建てるのが基本。' },
-  coal: { name:'炭鉱', size:1.0,   img:'coal.webp', glb:null, cost:{wood:25,steel:5},  workers:10, prod:{coal:26},
+  coal: { name:'炭鉱', size:1.0,   img:'coal.webp', glb:null, cost:{wood:20,steel:5},  workers:10, prod:{coal:26},
           only:'coal', desc:'炭層のマス限定。石炭を掘る。' },
   wood: { name:'製材所', size:1.0, img:'wood.webp', glb:null, cost:{wood:10},          workers:8,  prod:{wood:18},
           only:'forest', desc:'凍結林のマス限定。伐り尽くすと林は消える。' },
-  food: { name:'狩猟小屋', size:0.92, img:'food.webp', glb:null, cost:{wood:20},        workers:6,  prod:{food:16},
+  food: { name:'狩猟小屋', size:0.92, img:'food.webp', glb:null, cost:{wood:15},        workers:6,  prod:{food:16},
           desc:'雪原で食料を獲る。' },
-  steel:{ name:'鉄鉱山', size:1.0, img:'coal.webp', glb:null, cost:{wood:30,steel:5},  workers:10, prod:{steel:7},
+  steel:{ name:'鉄鉱山', size:1.0, img:'coal.webp', glb:null, cost:{wood:20,steel:5},  workers:10, prod:{steel:7},
           minRing:2, desc:'外側のマス（3層目以降）に建設。鉄を掘る。' },
-  med:  { name:'医療所', size:0.95, img:'med.webp',  glb:null, cost:{wood:25,steel:10}, workers:5,  heal:6,
+  med:  { name:'医療所', size:0.95, img:'med.webp',  glb:null, cost:{wood:15,steel:5},  workers:5,  heal:6,
           desc:'病人を治療する。暖かい場所でないと働けない。' },
-  hub:  { name:'蒸気ハブ', size:1.0, img:'hub.webp', glb:null, cost:{steel:20,core:1}, workers:0,  hub:true,
+  hub:  { name:'蒸気ハブ', size:1.0, img:'hub.webp', glb:null, cost:{wood:10,steel:5,core:1}, workers:0, hub:true,
           desc:'周囲を暖める。蒸気コア1個が必要。石炭を少し消費。' },
 };
 const CATEGORIES = [
@@ -242,7 +242,8 @@ let S = null;
 function newState(){
   return {
     day:1, tick:0, speed:1, paused:false, over:false, won:false,
-    res:{ coal:170, wood:130, food:90, steel:25, core:1 },
+    res:{ coal:200, wood:160, food:120, steel:30, core:1 },
+    piles:{ wood:400, coal:300, steel:120 }, // 周囲の資源の山（手で集められる）
     pop:80, sick:0, hope:55, dis:20,
     genLevel:1, overdrive:false, pressure:0,
     buildings:{}, roads:[], forest:{},
@@ -798,7 +799,7 @@ function setMode(m, cat){
   else { buildType = null; hideGhost(); previewCell = null; hidePlaceBar(); } // カテゴリ切替時は選択をリセット
   if (mode) hideSheet(); // 配置・道路・撤去中は大きい情報カードでマップを塞がない
   refreshCatBar(); refreshBuildMenu(); refreshGlow(); refreshSpeedBtn();
-  if (mode==='road') toast('マスとマスの境界線をタップして道路を引く（木材2）。大炉までつながった道路だけが機能する');
+  if (mode==='road') toast('マスとマスの境界線をタップして道路を引く（1辺 木材1）。大炉までつながった道路だけが機能する');
   if (mode==='demo') toast('撤去する建物、または境界の道路をタップ');
   if (mode==='build') toast('建物カードを選んで、光るマスをタップ（配置中は時間停止）');
 }
@@ -915,7 +916,8 @@ $('speedBtn').onclick = cycleSpeed;
 function showHelp(){
   showModal('遊び方',
     '<p>・<b>建設</b>：下のカテゴリ（住居／資源／食料・医療／インフラ）から建物カードを選び、薄く光るマスをタップ。赤いマスには建てられない。タッチでは1回目でプレビュー、同じマスをもう一度タップで確定。<br>' +
-    '・<b>道路</b>：マスとマスの境界線（円周と放射線）をタップして引く。建物の周囲の境界道路が大炉までつながれば働く（最内層は大炉に隣接するので道路不要）。<br>' +
+    '・<b>道路</b>：マスとマスの境界線（円周と放射線）をタップして引く。1辺あたり木材1と安い。撤去で木材1が戻る。<br>' +
+    '・<b>資源の山</b>：周囲に木材・石炭・鉄の山がある。仕事に就いていない住人が毎日手で集めてくる（山は有限）。序盤はこれで建設が回る。建物の周囲の境界道路が大炉までつながれば働く（最内層は大炉に隣接するので道路不要）。<br>' +
     '・<b>暖房</b>：内側ほど暖かい。大炉の火力を上げるか、蒸気ハブで外側を暖める。凍結した建物は止まる。<br>' +
     '・<b>野宿</b>：住居が無い住人は大炉の周りで野宿する。大炉が燃えている限り凍えないが、希望は少しずつ下がる。住居を建てれば解消する。<br>' +
     '・<b>炭鉱</b>は炭層、<b>製材所</b>は凍結林のマス限定。林は伐り尽くすと消える。<br>' +
@@ -1039,8 +1041,8 @@ function demolish(cell){
 }
 function placeRoad(edge){
   if (S.roads.includes(edge.id)){ toast('すでに道路がある'); return; }
-  if (S.res.wood < 2){ toast('木材が足りない（道路は木材2）'); return; }
-  S.res.wood -= 2;
+  if (S.res.wood < 1){ toast('木材が足りない（道路は1辺 木材1）'); return; }
+  S.res.wood -= 1;
   S.roads.push(edge.id);
   roadMeshes[edge.id].visible = true;
   refreshGlow(); updateHUD(); save();
@@ -1048,6 +1050,7 @@ function placeRoad(edge){
 function demolishRoad(edge){
   if (!S.roads.includes(edge.id)){ toast('ここに道路はない'); return; }
   S.roads = S.roads.filter(id=>id!==edge.id);
+  S.res.wood += 1;
   roadMeshes[edge.id].visible = false;
   toast('道路を撤去した');
   refreshGlow(); updateHUD(); save();
@@ -1268,6 +1271,18 @@ function dailyTick(){
     }
   }
 
+  // 資源の山からの手集め（原作の資源パイル。無職の住人が集める）
+  if (S.piles){
+    let gatherers = freeWorkers();
+    const rates = { wood:0.5, coal:0.4, steel:0.15 }; // 1人あたり/日
+    for (const k of ['wood','coal','steel']){
+      if (gatherers<=0 || S.piles[k]<=0) continue;
+      const got = Math.min(S.piles[k], gatherers*rates[k]);
+      S.piles[k] -= got; S.res[k] += got;
+      gatherers -= Math.ceil(got/rates[k]/3); // 3種に分散させる
+    }
+  }
+
   // 食料消費
   let foodUse = S.pop * 0.38;
   if (hasLaw('soup')) foodUse *= 0.65;
@@ -1454,6 +1469,7 @@ function applyStateToScene(){
 }
 function startGame(state){
   S = state;
+  if (!S.piles) S.piles = { wood:400, coal:300, steel:120 };
   if (!Object.keys(S.forest).length)
     for (const k in SPECIAL) if (SPECIAL[k]==='forest') S.forest[k] = 320;
   $('title').style.display = 'none';
