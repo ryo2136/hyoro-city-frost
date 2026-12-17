@@ -6,62 +6,113 @@
 <title>氷炉の街 3D</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0b1220;color:#e8eef6;
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0b1220;color:#e8e2d4;
     font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;touch-action:none}
-  #scene{position:fixed;inset:0}
-  canvas{display:block}
-  .panel{background:rgba(10,16,28,.82);border:1px solid rgba(150,180,220,.35);border-radius:10px;
-    backdrop-filter:blur(6px);box-shadow:0 4px 18px rgba(0,0,0,.45)}
-  /* HUD */
-  #hud{position:fixed;top:6px;left:6px;right:6px;padding:6px 10px;z-index:10;font-size:13px}
-  #hud .row{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
-  #hud b{color:#ffd9a0}
-  #hud .temp{font-size:17px;font-weight:700;color:#bfe3ff}
+  #scene{position:fixed;inset:0} canvas{display:block;touch-action:none}
+  /* 真鍮枠・鉄板パネル */
+  .panel{position:relative;color:#e8e2d4;
+    background:
+      radial-gradient(circle at 8px 8px,#d8b878 1.6px,#6e5326 2.6px,transparent 3.4px),
+      radial-gradient(circle at calc(100% - 8px) 8px,#d8b878 1.6px,#6e5326 2.6px,transparent 3.4px),
+      radial-gradient(circle at 8px calc(100% - 8px),#d8b878 1.6px,#6e5326 2.6px,transparent 3.4px),
+      radial-gradient(circle at calc(100% - 8px) calc(100% - 8px),#d8b878 1.6px,#6e5326 2.6px,transparent 3.4px),
+      repeating-linear-gradient(93deg,rgba(255,255,255,.025) 0 2px,transparent 2px 7px),
+      linear-gradient(165deg,#2b3342 0%,#171e2b 45%,#101623 100%);
+    border:1px solid #8a6d3b;outline:1px solid rgba(216,184,120,.35);outline-offset:-4px;
+    border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,230,180,.18),inset 0 -12px 24px rgba(0,0,0,.45);
+    backdrop-filter:blur(5px)}
+  .panel h3{margin:0 0 6px;font-size:17px;letter-spacing:.08em;color:#f0d49a;
+    text-shadow:0 1px 0 #000,0 0 14px rgba(255,170,60,.25);border-bottom:1px solid rgba(216,184,120,.35);padding-bottom:5px}
+  /* 上部HUD */
+  #hud{position:fixed;top:6px;left:6px;right:6px;padding:8px 14px;z-index:10;font-size:13px;transition:opacity .35s,filter .35s}
+  body.radial-open #hud{opacity:.25;filter:blur(2px)}
+  #hud .row{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}
+  .res{display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+  .res .ic{display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#4a4234,#191410);border:1px solid #8a6d3b;color:#f0d49a;font-size:11px;box-shadow:inset 0 1px 2px rgba(255,230,180,.4)}
+  #hud b{color:#ffd9a0;font-variant-numeric:tabular-nums}
+  #hud .temp{font-size:19px;font-weight:800;color:#cfeaff;text-shadow:0 0 12px rgba(120,190,255,.55)}
   #hud .storm{color:#ff9d9d}
+  .thermo{display:inline-block;width:9px;height:26px;border:1px solid #8a6d3b;border-radius:5px;vertical-align:-6px;
+    background:linear-gradient(to top,#7fd0ff,#2c5f8a);position:relative;overflow:hidden}
+  .thermo i{position:absolute;left:0;right:0;top:0;background:#101623;transition:height .6s}
   .meter{display:inline-flex;align-items:center;gap:5px}
-  .bar{width:64px;height:8px;background:#26334a;border-radius:4px;overflow:hidden;display:inline-block}
-  .bar>i{display:block;height:100%}
-  #hopeBar{background:#7fd08a}#disBar{background:#e06a6a}
-  #warn{position:fixed;top:86px;left:50%;transform:translateX(-50%);z-index:11;padding:6px 14px;
+  .bar{width:72px;height:9px;background:#0d1320;border:1px solid rgba(216,184,120,.4);border-radius:5px;overflow:hidden;display:inline-block;box-shadow:inset 0 2px 4px #000}
+  .bar>i{display:block;height:100%;transition:width .6s}
+  #hopeBar{background:linear-gradient(90deg,#3f7d4a,#8fe39a)}#disBar{background:linear-gradient(90deg,#7d2f2f,#f08a7a)}
+  #warn{position:fixed;top:92px;left:50%;transform:translateX(-50%);z-index:11;padding:7px 16px;
     color:#ffb3b3;font-weight:700;font-size:14px;display:none;text-align:center;max-width:94vw}
-  #toast{position:fixed;bottom:150px;left:50%;transform:translateX(-50%);z-index:11;padding:7px 16px;
-    font-size:14px;display:none;max-width:94vw;text-align:center}
-  /* bottom toolbar */
-  #toolbar{position:fixed;left:6px;right:6px;bottom:6px;z-index:10;padding:6px}
-  #toolbar .btns{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
-  button{background:#1c2a44;color:#e8eef6;border:1px solid rgba(150,180,220,.45);border-radius:8px;
-    padding:9px 13px;font-size:14px;cursor:pointer;white-space:nowrap}
-  button:active{background:#2a3d63}
-  button.on{background:#7a4a1e;border-color:#ffb35c;color:#ffe2bd}
-  button:disabled{opacity:.4}
-  button.glow{border-color:#ffd35c;color:#ffe9a8;box-shadow:0 0 10px rgba(255,200,80,.55)}
-  #buildMenu{display:none;gap:6px;overflow-x:auto;padding:6px 0 2px}
-  #buildMenu.open{display:flex}
-  .bcard{min-width:104px;text-align:left;line-height:1.35}
-  .bcard small{display:block;color:#a9bdd6;font-size:11px}
-  .bcard .cost{color:#ffd9a0;font-size:12px}
-  /* info sheet */
-  #sheet{position:fixed;left:6px;right:6px;bottom:118px;z-index:12;padding:10px 14px;display:none;font-size:14px}
-  #sheet h3{margin:0 0 4px;font-size:16px}
-  #sheet .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
-  #sheet .close{position:absolute;top:6px;right:8px;padding:2px 10px}
-  /* modal */
-  #modalWrap{position:fixed;inset:0;background:rgba(4,8,16,.72);z-index:20;display:none;
-    align-items:center;justify-content:center;padding:14px}
-  #modal{max-width:520px;width:100%;padding:18px;max-height:88vh;overflow-y:auto}
-  #modal h2{margin:0 0 8px;font-size:19px;color:#ffd9a0}
+  #toast{position:fixed;bottom:172px;left:50%;transform:translateX(-50%) translateY(8px);z-index:14;padding:8px 18px;
+    font-size:14px;display:none;max-width:94vw;text-align:center;transition:opacity .3s,transform .3s}
+  /* 下部カテゴリバー */
+  #toolbar{position:fixed;left:6px;right:6px;bottom:6px;z-index:10;padding:8px 10px 7px;transition:opacity .35s,filter .35s}
+  body.radial-open #toolbar{opacity:.3;filter:blur(2px)}
+  #toolbar .btns{display:flex;gap:7px;overflow-x:auto;padding:2px 1px 3px;scrollbar-width:none}
+  #toolbar .btns::-webkit-scrollbar{display:none}
+  button{background:linear-gradient(180deg,#33405a,#1a2438 55%,#121a2a);color:#ece4d2;
+    border:1px solid rgba(216,184,120,.55);border-radius:8px;padding:9px 13px;font-size:14px;cursor:pointer;white-space:nowrap;
+    box-shadow:0 3px 8px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14);transition:all .18s;font-family:inherit}
+  button:active{transform:translateY(1px);background:linear-gradient(180deg,#42536f,#222f49)}
+  button.on{background:linear-gradient(180deg,#a86a28,#6e4214);border-color:#ffcf87;color:#fff0d2;
+    box-shadow:0 0 14px rgba(255,170,60,.55),inset 0 1px 0 rgba(255,240,200,.5)}
+  button:disabled{opacity:.38}
+  button.glow{border-color:#ffd35c;color:#ffe9a8;box-shadow:0 0 12px rgba(255,200,80,.7)}
+  .catbtn{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:64px;padding:7px 8px 6px;border-radius:12px}
+  .catbtn .cic{font-size:19px;line-height:1.15;color:#f0d49a;text-shadow:0 0 8px rgba(255,180,80,.5)}
+  .catbtn small{font-size:11px;letter-spacing:.06em}
+  /* カテゴリ展開パネル */
+  #buildMenu{display:flex;gap:8px;overflow-x:auto;max-height:0;opacity:0;overflow-y:hidden;
+    transition:max-height .38s cubic-bezier(.2,.9,.25,1),opacity .3s,padding .38s;padding:0 1px;scrollbar-width:none}
+  #buildMenu.open{max-height:150px;opacity:1;padding:7px 1px 9px}
+  #buildMenu::-webkit-scrollbar{display:none}
+  .bcard{min-width:118px;max-width:118px;text-align:left;line-height:1.35;padding:7px 9px;border-radius:10px}
+  .bcard img{width:100%;height:52px;object-fit:cover;border-radius:6px;border:1px solid rgba(216,184,120,.45);
+    box-shadow:0 3px 8px rgba(0,0,0,.55);display:block;margin-bottom:4px}
+  .bcard .nm{font-weight:700;letter-spacing:.05em}
+  .bcard small{display:block;color:#b3c0d4;font-size:11px;white-space:normal}
+  .bcard .cost{color:#ffd9a0;font-size:12px;font-variant-numeric:tabular-nums}
+  /* 詳細パネル（右からスライドイン／スマホは下から） */
+  #sheet{position:fixed;right:8px;top:104px;width:min(330px,92vw);z-index:12;padding:13px 16px;font-size:14px;
+    transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none;
+    transition:transform .42s cubic-bezier(.2,.9,.25,1),opacity .3s;max-height:calc(100vh - 230px);overflow-y:auto}
+  #sheet.open{transform:none;opacity:1;pointer-events:auto}
+  #sheet .row{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:8px}
+  #sheet .close{position:absolute;top:7px;right:8px;padding:1px 10px;border-radius:50%}
+  #sheet .stat{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dotted rgba(216,184,120,.25);font-variant-numeric:tabular-nums}
+  #sheet .stat span:first-child{color:#b3c0d4}
+  @media (max-width:700px){
+    #sheet{left:6px;right:6px;top:auto;bottom:118px;width:auto;transform:translateY(calc(100% + 130px))}
+    #sheet.open{transform:none}
+    #hud{font-size:12px;padding:7px 10px} #warn{top:104px}
+  }
+  /* ラジアル（コマンド）メニュー */
+  #radialWrap{position:fixed;inset:0;z-index:15;display:none;background:rgba(5,9,17,.45);backdrop-filter:blur(3px)}
+  #radialWrap.open{display:block}
+  #radial{position:absolute;left:50%;bottom:96px;width:0;height:0}
+  #radial button{position:absolute;width:74px;height:74px;border-radius:50%;transform:translate(-50%,-50%) scale(.4);
+    opacity:0;transition:all .34s cubic-bezier(.2,1.4,.35,1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    background:radial-gradient(circle at 35% 28%,#46587a,#1a2438 62%,#0e1524);border:2px solid #a8843f;
+    box-shadow:0 8px 22px rgba(0,0,0,.65),inset 0 2px 4px rgba(255,235,190,.35)}
+  #radialWrap.open #radial button{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1);opacity:1}
+  #radial button .cic{font-size:22px;color:#f0d49a}
+  #radial button small{font-size:11px}
+  #radialCenter{position:absolute;left:50%;bottom:96px;transform:translate(-50%,50%);width:58px;height:58px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;font-size:13px;color:#f0d49a;letter-spacing:.1em}
+  /* モーダル */
+  #modalWrap{position:fixed;inset:0;background:rgba(4,8,16,.72);z-index:20;display:none;align-items:center;justify-content:center;padding:14px;backdrop-filter:blur(3px)}
+  #modal{max-width:520px;width:100%;padding:20px 22px;max-height:88vh;overflow-y:auto}
+  #modal h2{margin:0 0 8px;font-size:20px;color:#f0d49a;letter-spacing:.08em;border-bottom:1px solid rgba(216,184,120,.35);padding-bottom:6px}
   #modal p{line-height:1.65;font-size:14px}
   #modal .choices{display:flex;flex-direction:column;gap:8px;margin-top:12px}
   #modal .choices button{text-align:left;line-height:1.45;padding:11px 14px}
-  #modal .choices small{display:block;color:#a9bdd6}
-  /* title */
-  #title{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;
-    justify-content:center;background:radial-gradient(ellipse at 50% 65%,rgba(255,140,40,.20),rgba(5,10,20,.88) 65%);
-    text-align:center;padding:20px}
+  #modal .choices small{display:block;color:#b3c0d4}
+  /* タイトル */
+  #title{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 65%,rgba(255,140,40,.20),rgba(5,10,20,.88) 65%);text-align:center;padding:20px}
   #title h1{font-size:44px;margin:0 0 6px;letter-spacing:.18em;text-shadow:0 2px 18px rgba(255,150,50,.5)}
   #title p{color:#b9cbe2;line-height:1.8;font-size:14px;max-width:480px}
-  #title button{font-size:18px;padding:13px 42px;margin-top:14px;background:#7a4a1e;border-color:#ffb35c}
-  #title .sub{font-size:13px;padding:9px 22px;background:#1c2a44}
+  #title button{font-size:18px;padding:13px 42px;margin-top:14px;background:linear-gradient(180deg,#a86a28,#6e4214);border-color:#ffcf87}
+  #title .sub{font-size:13px;padding:9px 22px}
 </style>
 <script type="importmap">
 {"imports":{
@@ -75,20 +126,20 @@
 
 <div id="hud" class="panel" style="display:none">
   <div class="row">
-    <span><b id="hDay">1日目</b> / 100日</span>
-    <span class="temp" id="hTemp">-20℃</span>
+    <span class="res"><span class="ic">日</span><b id="hDay">1日目</b>/100日</span>
+    <span class="res"><span class="thermo"><i id="thermoFill"></i></span><span class="temp" id="hTemp">-20℃</span></span>
     <span id="hForecast" style="color:#a9bdd6"></span>
-    <span>石炭 <b id="hCoal">0</b></span>
-    <span>木材 <b id="hWood">0</b></span>
-    <span>食料 <b id="hFood">0</b></span>
-    <span>鉄 <b id="hSteel">0</b></span>
-    <span>蒸気コア <b id="hCore">0</b></span>
+    <span class="res"><span class="ic">炭</span><b id="hCoal">0</b></span>
+    <span class="res"><span class="ic">木</span><b id="hWood">0</b></span>
+    <span class="res"><span class="ic">食</span><b id="hFood">0</b></span>
+    <span class="res"><span class="ic">鉄</span><b id="hSteel">0</b></span>
+    <span class="res"><span class="ic">核</span><b id="hCore">0</b></span>
   </div>
-  <div class="row" style="margin-top:3px">
-    <span>人口 <b id="hPop">0</b></span>
-    <span>労働可能 <b id="hFree">0</b></span>
-    <span>病人 <b id="hSick">0</b></span>
-    <span>住居 <b id="hHouse">0</b></span>
+  <div class="row" style="margin-top:4px">
+    <span class="res"><span class="ic">人</span><b id="hPop">0</b></span>
+    <span class="res"><span class="ic">労</span><b id="hFree">0</b></span>
+    <span class="res"><span class="ic">病</span><b id="hSick">0</b></span>
+    <span class="res"><span class="ic">家</span><b id="hHouse">0</b></span>
     <span class="meter">希望 <span class="bar"><i id="hopeBar"></i></span><b id="hHope">0</b></span>
     <span class="meter">不満 <span class="bar"><i id="disBar"></i></span><b id="hDis">0</b></span>
   </div>
@@ -100,17 +151,9 @@
 
 <div id="toolbar" class="panel" style="display:none">
   <div id="buildMenu"></div>
-  <div class="btns">
-    <button id="btnBuild">建設</button>
-    <button id="btnRoad">道路</button>
-    <button id="btnDemo">撤去</button>
-    <button id="btnGen">大炉</button>
-    <button id="btnLaw">法令</button>
-    <button id="btnExplore">探索隊</button>
-    <button id="btnSpeed">▶ 1倍</button>
-    <button id="btnHelp">遊び方</button>
-  </div>
+  <div class="btns" id="catBar"></div>
 </div>
+<div id="radialWrap"><div id="radial"></div><div id="radialCenter" class="panel">指令</div></div>
 
 <div id="modalWrap"><div id="modal" class="panel"></div></div>
 
@@ -159,6 +202,12 @@ const BUILDINGS = {
   hub:  { name:'蒸気ハブ', img:'hub.webp', glb:null, cost:{steel:20,core:1}, workers:0,  hub:true,
           desc:'周囲を暖める。蒸気コア1個が必要。石炭を少し消費。' },
 };
+const CATEGORIES = [
+  { id:'home',  name:'住居',     icon:'家', types:['tent'] },
+  { id:'res',   name:'資源',     icon:'炭', types:['coal','wood','steel'] },
+  { id:'life',  name:'食料・医療', icon:'食', types:['food','med'] },
+  { id:'infra', name:'インフラ', icon:'核', types:['hub'] },
+];
 const LAWS = [
   { id:'emergency', name:'緊急シフト', desc:'生産+25%。不満がじわじわ増える。' },
   { id:'child',     name:'児童労働',   desc:'労働可能人口+15%。希望が下がる。' },
@@ -315,10 +364,18 @@ RINGS.forEach((ring, ri) => {
           transparent:true, opacity:0.55, depthWrite:false }));
       gridGroup.add(tint);
     }
-    // ピッキング用（不可視）
+    // 薄く光るマス（建設/道路/撤去モードで色分け表示）
+    const glow = new THREE.Mesh(
+      wedgeGeometry(ring.r0+0.04, ring.r1-0.04, a0+0.008, a1-0.008, 0.055),
+      new THREE.MeshBasicMaterial({ color:0xffc46b, transparent:true, opacity:0.16,
+        depthWrite:false, side:THREE.DoubleSide }));
+    gridGroup.add(glow);
+    cell.glow = glow;
+    // ピッキング用（不可視）。扇形の巻き方向は下向きなので DoubleSide 必須
+    // （FrontSideだと上からのレイが裏面判定で当たらず、タップが効かない）
     const pick = new THREE.Mesh(
       wedgeGeometry(ring.r0, ring.r1, a0, a1, 0.05),
-      new THREE.MeshBasicMaterial({ visible:false }));
+      new THREE.MeshBasicMaterial({ visible:false, side:THREE.DoubleSide }));
     pick.userData.cellId = id;
     scene.add(pick); pickMeshes.push(pick);
     cell.pick = pick;
@@ -338,11 +395,29 @@ for (const a of cells) for (const b of cells){
 const highlight = new THREE.Mesh(new THREE.BufferGeometry(),
   new THREE.MeshBasicMaterial({ color:0xffc46b, transparent:true, opacity:0.4, depthWrite:false, side:THREE.DoubleSide }));
 highlight.visible = false; scene.add(highlight);
-function showHighlight(cell){
+function showHighlight(cell, ok){
   const ring = RINGS[cell.ring];
   highlight.geometry.dispose();
   highlight.geometry = wedgeGeometry(ring.r0+0.05, ring.r1-0.05, cell.a0+0.01, cell.a1-0.01, 0.07);
+  highlight.material.color.set(ok===false ? 0xff5a4a : ok===true ? 0x8fe39a : 0xffc46b);
   highlight.visible = true;
+}
+/* 配置プレビュー（半透明ゴースト＋緑/赤ティント） */
+let ghost = null, ghostCell = null;
+function showGhost(cell, type, ok){
+  hideGhost();
+  const fit = Math.min(cell.width, cell.depth) * 0.96;
+  ghost = new THREE.Sprite(new THREE.SpriteMaterial({
+    map:spriteTex[type], transparent:true, opacity:0.62, depthWrite:false,
+    color: ok ? 0xbfffc8 : 0xff8a7a }));
+  ghost.scale.set(fit, fit*1.05, 1);
+  ghost.position.set(cell.x, 0.14 + fit*1.05/2, cell.z);
+  scene.add(ghost);
+  ghostCell = cell;
+}
+function hideGhost(){
+  if (ghost){ scene.remove(ghost); ghost.material.dispose(); ghost = null; }
+  ghostCell = null;
 }
 
 /* 特殊マスの小道具（炭の岩・凍結林の木） */
@@ -566,59 +641,165 @@ function buildingActive(cell, conn){
 /* ================= UI ================= */
 let mode = null;        // 'build' | 'road' | 'demo' | null
 let buildType = null;
+let activeCat = null;
+let previewCell = null; // タッチ1回目でプレビュー、同じマス2回目で確定
 let toastTimer = null;
 function toast(msg){
   const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  requestAnimationFrame(()=>{ t.style.opacity='1'; t.style.transform='translateX(-50%)'; });
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(()=>t.style.display='none', 2600);
+  toastTimer = setTimeout(()=>{ t.style.opacity='0'; t.style.transform='translateX(-50%) translateY(8px)';
+    setTimeout(()=>t.style.display='none',320); }, 2600);
 }
-function setMode(m){
-  mode = (mode===m) ? null : m;
-  gridGroup.visible = !!mode;                 // 建設・道路・撤去時だけマス線
+/* 配置可否（プレビューの色ティントと実配置で共用） */
+function canPlace(cell, type){
+  const def = BUILDINGS[type];
+  if (S.buildings[cell.id]) return { ok:false, reason:'すでに建物がある' };
+  if (def.only && cell.special!==def.only)
+    return { ok:false, reason:def.name+'は'+(def.only==='coal'?'炭層':'凍結林')+'のマス限定' };
+  if (def.minRing && cell.ring < def.minRing)
+    return { ok:false, reason:def.name+'は外側（'+(def.minRing+1)+'層目以降）に建てる' };
+  if (!canAfford(def.cost)) return { ok:false, reason:'資源が足りない（'+costText(def.cost)+'）' };
+  return { ok:true };
+}
+/* マスの薄い光を現在のモードに合わせて色分け */
+function refreshGlow(){
+  for (const cell of cells){
+    if (!cell.glow) continue;
+    let color = 0xffc46b, op = 0.13;               // 暖色の薄い光
+    if (cell.special==='coal'){ color = 0x9fb4d8; op = 0.20; }
+    if (cell.special==='forest'){ color = 0x7fd08a; op = 0.20; }
+    if (mode==='build' && buildType){
+      const r = canPlace(cell, buildType);
+      color = r.ok ? 0xffc46b : 0xff5a4a;          // 建設可能=暖色 / 不可=赤み
+      op = r.ok ? 0.22 : 0.10;
+      if (r.ok && cell.special) op = 0.30;
+    } else if (mode==='road'){
+      const has = S.roads.includes(cell.id);
+      color = has ? 0x8a97ad : 0xffc46b; op = has ? 0.08 : 0.18;
+    } else if (mode==='demo'){
+      const has = S.buildings[cell.id] || S.roads.includes(cell.id);
+      color = has ? 0xff8a5a : 0x5a6a82; op = has ? 0.24 : 0.06;
+    }
+    cell.glow.material.color.set(color);
+    cell.glow.material.opacity = op;
+    cell.glow.userData.baseOp = op;
+  }
+}
+function setMode(m, cat){
+  if (m==='build'){
+    if (mode==='build' && activeCat===cat){ mode=null; activeCat=null; }
+    else { mode='build'; activeCat=cat; }
+  } else {
+    mode = (mode===m) ? null : m;
+    activeCat = null;
+  }
+  gridGroup.visible = !!mode;                 // 建設・道路・撤去時だけマスが光る
   $('buildMenu').classList.toggle('open', mode==='build');
-  $('btnBuild').classList.toggle('on', mode==='build');
-  $('btnRoad').classList.toggle('on', mode==='road');
-  $('btnDemo').classList.toggle('on', mode==='demo');
-  if (mode!=='build') buildType = null;
-  refreshBuildMenu();
+  if (mode!=='build'){ buildType = null; hideGhost(); previewCell = null; }
+  refreshCatBar(); refreshBuildMenu(); refreshGlow();
   if (mode==='road') toast('道路を引くマスをタップ（木材2）。大炉からつながった道路だけが機能する');
   if (mode==='demo') toast('撤去する建物・道路をタップ');
+  if (mode==='build') toast('建物カードを選んで、光るマスをタップ');
+}
+function refreshCatBar(){
+  const bar = $('catBar'); bar.innerHTML = '';
+  for (const cat of CATEGORIES){
+    const b = document.createElement('button');
+    b.className = 'catbtn' + (mode==='build' && activeCat===cat.id ? ' on' : '');
+    b.innerHTML = '<span class="cic">'+cat.icon+'</span><small>'+cat.name+'</small>';
+    b.onclick = ()=>setMode('build', cat.id);
+    bar.appendChild(b);
+  }
+  const mk = (icon,label,on,fn,id)=>{
+    const b = document.createElement('button');
+    b.className = 'catbtn' + (on?' on':''); if (id) b.id = id;
+    b.innerHTML = '<span class="cic">'+icon+'</span><small>'+label+'</small>';
+    b.onclick = fn; bar.appendChild(b); return b;
+  };
+  mk('道','道路', mode==='road', ()=>setMode('road'));
+  mk('撤','撤去', mode==='demo', ()=>setMode('demo'));
+  mk('炉','大炉', false, ()=>showGenSheet());
+  mk('令','法令', false, ()=>showLaws(true), 'btnLaw');
+  mk('探','探索隊', false, ()=>showExploreSheet());
+  mk('指','指令', false, ()=>toggleRadial(true));
 }
 function refreshBuildMenu(){
   const menu = $('buildMenu');
   menu.innerHTML = '';
-  for (const type in BUILDINGS){
+  const cat = CATEGORIES.find(c=>c.id===activeCat);
+  if (!cat) return;
+  for (const type of cat.types){
     const def = BUILDINGS[type];
     const b = document.createElement('button');
     b.className = 'bcard' + (buildType===type ? ' on' : '');
-    b.innerHTML = def.name + '<span class="cost">' + costText(def.cost) + '</span><small>' + def.desc + '</small>';
+    b.innerHTML = '<img src="'+def.img+'" alt=""><span class="nm">'+def.name+'</span> ' +
+      '<span class="cost">'+costText(def.cost)+'</span><small>'+def.desc+'</small>';
     b.disabled = !canAfford(def.cost);
-    b.onclick = ()=>{ buildType = type; refreshBuildMenu(); toast(def.name+'を建てるマスをタップ'); };
+    b.onclick = ()=>{ buildType = type; previewCell = null; hideGhost();
+      refreshBuildMenu(); refreshGlow(); showBuildDetail(type); };
     menu.appendChild(b);
   }
 }
-$('btnBuild').onclick = ()=>setMode('build');
-$('btnRoad').onclick  = ()=>setMode('road');
-$('btnDemo').onclick  = ()=>setMode('demo');
-$('btnGen').onclick   = ()=>showGenSheet();
-$('btnLaw').onclick   = ()=>showLaws(true);
-$('btnExplore').onclick = ()=>dispatchExplore();
-$('btnSpeed').onclick = ()=>{
+function showBuildDetail(type){
+  const def = BUILDINGS[type];
+  const prod = def.prod ? Object.entries(def.prod).map(([k,v])=>
+    ({coal:'石炭',wood:'木材',food:'食料',steel:'鉄'}[k])+' +'+v+'/日').join('、') : '';
+  showSheet('<h3>'+def.name+'</h3>' +
+    '<img src="'+def.img+'" style="width:100%;height:110px;object-fit:cover;border-radius:8px;border:1px solid rgba(216,184,120,.45)">' +
+    '<p style="margin:8px 0">'+def.desc+'</p>' +
+    '<div class="stat"><span>建設コスト</span><b>'+costText(def.cost)+'</b></div>' +
+    '<div class="stat"><span>必要人員</span><b>'+(def.workers||0)+'人</b></div>' +
+    (prod ? '<div class="stat"><span>生産（満員時）</span><b>'+prod+'</b></div>' : '') +
+    (def.cap ? '<div class="stat"><span>収容</span><b>'+def.cap+'人</b></div>' : '') +
+    (def.heal ? '<div class="stat"><span>治療</span><b>'+def.heal+'人/日</b></div>' : '') +
+    '<div style="color:#b3c0d4;font-size:13px;margin-top:8px">光るマスをタップで配置。赤いマスには建てられない。道路で大炉とつながった建物だけが働く。</div>');
+}
+/* ラジアル（指令）メニュー：開くとHUDをぼかして隠す */
+function toggleRadial(open){
+  const wrap = $('radialWrap');
+  wrap.classList.toggle('open', open);
+  document.body.classList.toggle('radial-open', open);
+  if (!open) return;
+  const items = [
+    { icon:'炉', label:'大炉',   fn:()=>showGenSheet() },
+    { icon:'令', label:'法令',   fn:()=>showLaws(true) },
+    { icon:'探', label:'探索隊', fn:()=>showExploreSheet() },
+    { icon:'速', label:'速度',   fn:()=>cycleSpeed() },
+    { icon:'？', label:'遊び方', fn:()=>showHelp() },
+  ];
+  const r = $('radial'); r.innerHTML = '';
+  items.forEach((it,i)=>{
+    const ang = Math.PI * (0.08 + 0.84 * i/(items.length-1)); // 上半円に扇状配置
+    const b = document.createElement('button');
+    b.style.setProperty('--x', Math.cos(ang)*-132+'px');
+    b.style.setProperty('--y', Math.sin(ang)*-132+'px');
+    b.style.transitionDelay = (i*35)+'ms';
+    b.innerHTML = '<span class="cic">'+it.icon+'</span><small>'+it.label+'</small>';
+    b.onclick = ev=>{ ev.stopPropagation(); toggleRadial(false); it.fn(); };
+    r.appendChild(b);
+  });
+}
+$('radialWrap').addEventListener('pointerdown', ()=>toggleRadial(false));
+function cycleSpeed(){
   if (S.paused){ S.paused=false; S.speed=1; }
   else if (S.speed===1) S.speed=3;
   else { S.paused=true; }
-  $('btnSpeed').textContent = S.paused ? '⏸ 停止中' : (S.speed===1 ? '▶ 1倍' : '⏩ 3倍');
-};
-$('btnHelp').onclick = ()=>showModal('遊び方',
-  '<p>・<b>建設</b>：建物を選んでマスをタップ。マス線は建設中だけ見える。<br>' +
-  '・<b>道路</b>：円周と放射線に沿って引く。大炉まで道路でつながった建物だけが働く（最内層は大炉に隣接するので道路不要）。<br>' +
-  '・<b>暖房</b>：内側ほど暖かい。大炉の火力を上げるか、蒸気ハブで外側を暖める。凍結した建物は止まる。<br>' +
-  '・<b>炭鉱</b>は炭層（黒いマス）、<b>製材所</b>は凍結林（緑のマス）限定。林は伐り尽くすと消える。<br>' +
-  '・<b>法令</b>は4日に1回署名できる。取り消し不可。<br>' +
-  '・<b>探索隊</b>は5人を派遣し、数日後に資源や生存者、蒸気コアを持ち帰る。<br>' +
-  '・91日目から大嵐（-80℃）。100日生存で勝利。人口30未満・希望0・不満100で敗北。<br>' +
-  '・操作：1本指で回転、ピンチでズーム、2本指ドラッグで移動。</p>',
-  [{ label:'閉じる', fn:null }]);
+  toast(S.paused ? '⏸ 停止中' : (S.speed===1 ? '▶ 1倍速' : '⏩ 3倍速'));
+}
+function showHelp(){
+  showModal('遊び方',
+    '<p>・<b>建設</b>：下のカテゴリ（住居／資源／食料・医療／インフラ）から建物カードを選び、薄く光るマスをタップ。赤いマスには建てられない。タッチでは1回目でプレビュー、同じマスをもう一度タップで確定。<br>' +
+    '・<b>道路</b>：円周と放射線に沿って引く。大炉まで道路でつながった建物だけが働く（最内層は大炉に隣接するので道路不要）。<br>' +
+    '・<b>暖房</b>：内側ほど暖かい。大炉の火力を上げるか、蒸気ハブで外側を暖める。凍結した建物は止まる。<br>' +
+    '・<b>炭鉱</b>は炭層、<b>製材所</b>は凍結林のマス限定。林は伐り尽くすと消える。<br>' +
+    '・<b>人員</b>：建物をタップすると詳細パネルが開く。0／半分／満員のクイック配置あり。<br>' +
+    '・<b>法令</b>は4日に1回署名できる。取り消し不可。<br>' +
+    '・<b>探索隊</b>は5人を派遣し、数日後に資源や生存者、蒸気コアを持ち帰る。<br>' +
+    '・91日目から大嵐（-80℃）。100日生存で勝利。人口30未満・希望0・不満100で敗北。<br>' +
+    '・操作：1本指で回転、ピンチでズーム、2本指ドラッグで移動。「指令」でラジアルメニュー。</p>',
+    [{ label:'閉じる', fn:null }]);
+}
 
 function showModal(title, html, choices){
   $('modal').innerHTML = '<h2>'+title+'</h2>' + html + '<div class="choices"></div>';
@@ -635,9 +816,11 @@ function hideModal(){ $('modalWrap').style.display = 'none'; }
 
 function showSheet(html){
   const sh = $('sheet');
-  sh.innerHTML = '<button class="close" onclick="document.getElementById(\'sheet\').style.display=\'none\'">×</button>' + html;
-  sh.style.display = 'block';
+  sh.innerHTML = '<button class="close" id="sheetClose">×</button>' + html;
+  sh.classList.add('open');
+  $('sheetClose').onclick = hideSheet;
 }
+function hideSheet(){ $('sheet').classList.remove('open'); }
 function showGenSheet(){
   const coalUse = [0,18,30,45][S.genLevel] * (S.overdrive?1.8:1);
   showSheet(
@@ -666,17 +849,26 @@ function showBuildingSheet(cell){
   if (b.type==='wood') extra = '<div>残りの林：約' + Math.max(0,Math.round(S.forest[cell.id]||0)) + '</div>';
   if (b.type==='tent') extra = '<div>収容 ' + def.cap + '人 ／ 暖かさ：' + ['凍結','肌寒い','暖かい'][w] + '</div>';
   showSheet(
-    '<h3>' + def.name + '</h3><div>' + status + '</div>' + extra +
-    (def.workers ? '<div class="row">人員 <b>' + b.workers + ' / ' + def.workers + '</b>' +
-      '<button id="wMinus">−</button><button id="wPlus">＋</button>' +
-      '<button id="wFull">満員にする</button></div>' : '') +
+    '<h3>' + def.name + '</h3>' +
+    '<img src="'+def.img+'" style="width:100%;height:96px;object-fit:cover;border-radius:8px;border:1px solid rgba(216,184,120,.45)">' +
+    '<div class="stat"><span>状態</span><b>' + status + '</b></div>' + extra +
+    (def.workers ? '<div class="stat"><span>人員</span><b>' + b.workers + ' / ' + def.workers + '人</b></div>' +
+      '<div class="row"><button id="wMinus">−</button><button id="wPlus">＋</button>' +
+      '<button id="wZero">0人</button><button id="wHalf">半分</button><button id="wFull">満員</button></div>' : '') +
     '<div class="row"><button id="bDemo">解体（木材半分返却）</button></div>');
   if (def.workers){
-    $('wMinus').onclick = ()=>{ b.workers=Math.max(0,b.workers-1); showBuildingSheet(cell); updateHUD(); save(); };
-    $('wPlus').onclick  = ()=>{ if (freeWorkers()>0) b.workers=Math.min(def.workers,b.workers+1); showBuildingSheet(cell); updateHUD(); save(); };
-    $('wFull').onclick  = ()=>{ const add=Math.min(def.workers-b.workers, freeWorkers()); b.workers+=add; showBuildingSheet(cell); updateHUD(); save(); };
+    const setW = n=>{ // クイック一括配置（空き人員の範囲で）
+      n = clamp(n, 0, def.workers);
+      if (n > b.workers) n = b.workers + Math.min(n-b.workers, freeWorkers());
+      b.workers = n; showBuildingSheet(cell); updateHUD(); save();
+    };
+    $('wMinus').onclick = ()=>setW(b.workers-1);
+    $('wPlus').onclick  = ()=>setW(b.workers+1);
+    $('wZero').onclick  = ()=>setW(0);
+    $('wHalf').onclick  = ()=>setW(Math.ceil(def.workers/2));
+    $('wFull').onclick  = ()=>setW(def.workers);
   }
-  $('bDemo').onclick = ()=>{ demolish(cell); $('sheet').style.display='none'; };
+  $('bDemo').onclick = ()=>{ demolish(cell); hideSheet(); };
 }
 function showCellSheet(cell){
   const conn = connectedRoads();
@@ -691,18 +883,15 @@ function showCellSheet(cell){
 /* ================= 配置・撤去 ================= */
 function placeBuilding(cell, type){
   const def = BUILDINGS[type];
-  if (S.buildings[cell.id]){ toast('すでに建物がある'); return; }
-  if (def.only && cell.special!==def.only){
-    toast(def.name+'は'+(def.only==='coal'?'炭層':'凍結林')+'のマスにしか建てられない'); return;
-  }
-  if (def.minRing && cell.ring < def.minRing){ toast(def.name+'は外側（'+(def.minRing+1)+'層目以降）に建てる'); return; }
-  if (!canAfford(def.cost)){ toast('資源が足りない（'+costText(def.cost)+'）'); return; }
+  const chk = canPlace(cell, type);
+  if (!chk.ok){ toast(chk.reason); return; }
   pay(def.cost);
   S.buildings[cell.id] = { type, workers:0 };
   makeBuildingVisual(cell, type);
   if (cell.props && type!=='wood') cell.props.visible = false;
   toast(def.name+'を建設した' + (isConnected(cell,connectedRoads())?'':'。道路をつなげないと働かない'));
-  refreshBuildMenu(); updateHUD(); save();
+  hideGhost(); previewCell = null;
+  refreshBuildMenu(); refreshGlow(); updateHUD(); save();
 }
 function demolish(cell){
   const b = S.buildings[cell.id];
@@ -718,7 +907,7 @@ function demolish(cell){
     roadMeshes[cell.id].visible = false;
     toast('道路を撤去した');
   } else { toast('撤去するものがない'); return; }
-  updateHUD(); save();
+  refreshGlow(); updateHUD(); save();
 }
 function placeRoad(cell){
   if (S.roads.includes(cell.id)){ toast('すでに道路がある'); return; }
@@ -726,43 +915,85 @@ function placeRoad(cell){
   S.res.wood -= 2;
   S.roads.push(cell.id);
   roadMeshes[cell.id].visible = true;
-  updateHUD(); save();
+  refreshGlow(); updateHUD(); save();
 }
 
-/* タップ判定（ドラッグと区別） */
+/* タップ判定（ドラッグと区別）。iPhone実機で効かなかった対策:
+   - ピック用メッシュは DoubleSide（扇形の裏面カリング回避）
+   - 移動量しきい値を24px・時間900msに緩和（指の微動で弾かない）
+   - マルチタッチ（ピンチ等）が始まったらタップを無効化
+   - pointerup は window で受ける（指が少しずれても拾う） */
 const raycaster = new THREE.Raycaster();
-let downPos = null, downTime = 0;
-renderer.domElement.addEventListener('pointerdown', e=>{
-  downPos = [e.clientX, e.clientY]; downTime = performance.now();
-});
-renderer.domElement.addEventListener('pointerup', e=>{
-  if (!downPos || !S || S.over) return;
-  const moved = Math.hypot(e.clientX-downPos[0], e.clientY-downPos[1]);
-  downPos = null;
-  if (moved > 8 || performance.now()-downTime > 450) return;
-  const ndc = new THREE.Vector2(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1);
+raycaster.camera = camera; // Spriteのレイキャストに必須（無いと例外でタップが死ぬ）
+let downPos = null, downTime = 0, activePointers = 0, downPointerType = 'touch';
+function pickCell(clientX, clientY){
+  const ndc = new THREE.Vector2(clientX/innerWidth*2-1, -(clientY/innerHeight)*2+1);
   raycaster.setFromCamera(ndc, camera);
   const hits = raycaster.intersectObjects(pickMeshes, false);
-  // 大炉タップ
   const genHit = raycaster.intersectObject(genGroup, true);
-  if (genHit.length && (!hits.length || genHit[0].distance < hits[0].distance)){
-    showGenSheet(); return;
-  }
-  if (!hits.length) return;
+  if (genHit.length && (!hits.length || genHit[0].distance < hits[0].distance - 0.5))
+    return { gen:true };
+  if (!hits.length) return null;
   const cell = cellById[hits[0].object.userData.cellId];
-  if (!cell) return;
-  showHighlight(cell);
+  return cell ? { cell } : null;
+}
+renderer.domElement.addEventListener('pointerdown', e=>{
+  activePointers++;
+  if (activePointers > 1){ downPos = null; return; }  // ピンチ開始→タップ無効
+  downPos = [e.clientX, e.clientY]; downTime = performance.now();
+  downPointerType = e.pointerType || 'touch';
+});
+addEventListener('pointercancel', ()=>{ activePointers = Math.max(0,activePointers-1); downPos = null; });
+addEventListener('pointerup', e=>{
+  activePointers = Math.max(0, activePointers-1);
+  if (!downPos || !S || S.over) return;
+  if (e.target !== renderer.domElement){ downPos = null; return; }
+  const moved = Math.hypot(e.clientX-downPos[0], e.clientY-downPos[1]);
+  downPos = null;
+  if (moved > 24 || performance.now()-downTime > 900) return;
+  const hit = pickCell(e.clientX, e.clientY);
+  if (!hit) return;
+  if (hit.gen){ if (!mode) showGenSheet(); return; }
+  const cell = hit.cell;
   if (mode==='build'){
-    if (!buildType){ toast('先に建物を選んで'); return; }
+    if (!buildType){ toast('先に建物カードを選んで'); return; }
+    const chk = canPlace(cell, buildType);
+    showHighlight(cell, chk.ok);
+    if (downPointerType==='touch' && previewCell !== cell){
+      // 1回目: プレビュー（ゴースト＋緑/赤ティント）、同じマス2回目で確定
+      previewCell = cell;
+      showGhost(cell, buildType, chk.ok);
+      toast(chk.ok ? BUILDINGS[buildType].name+'をここに建てる？ もう一度タップで確定' : chk.reason);
+      return;
+    }
+    hideGhost(); previewCell = null;
     placeBuilding(cell, buildType);
   } else if (mode==='road'){
+    showHighlight(cell, !S.roads.includes(cell.id));
     placeRoad(cell);
   } else if (mode==='demo'){
+    showHighlight(cell, false);
     demolish(cell);
   } else if (S.buildings[cell.id]){
+    showHighlight(cell, true);
     showBuildingSheet(cell);
   } else {
+    showHighlight(cell, true);
     showCellSheet(cell);
+  }
+});
+/* マウスホバーでハイライト＋ゴーストプレビュー */
+renderer.domElement.addEventListener('pointermove', e=>{
+  if (e.pointerType !== 'mouse' || !S || S.over || downPos) return;
+  const hit = pickCell(e.clientX, e.clientY);
+  if (!hit || hit.gen){ highlight.visible = false; if (mode==='build') hideGhost(); return; }
+  const cell = hit.cell;
+  if (mode==='build' && buildType){
+    const chk = canPlace(cell, buildType);
+    showHighlight(cell, chk.ok);
+    if (ghostCell !== cell) showGhost(cell, buildType, chk.ok);
+  } else {
+    showHighlight(cell, mode==='demo' ? false : true);
   }
 });
 
@@ -770,16 +1001,32 @@ renderer.domElement.addEventListener('pointerup', e=>{
 function showLaws(manual){
   const remain = LAWS.filter(l=>!hasLaw(l.id));
   const cd = 4 - (S.day - S.lastLawDay);
-  if (!remain.length){ if (manual) toast('署名できる法令はもうない'); return; }
-  if (cd > 0){ if (manual) toast('次の法令まであと'+cd+'日'); return; }
-  const picks = remain.slice(0,3);
-  showModal('法令の書',
-    '<p>4日に1回、1つだけ署名できる。取り消しはできない。</p>' +
-    (S.laws.length ? '<p>署名済み：'+S.laws.map(id=>LAWS.find(l=>l.id===id).name).join('、')+'</p>' : ''),
-    picks.map(l=>({ label:l.name, sub:l.desc, fn:()=>{
-      S.laws.push(l.id); S.lastLawDay = S.day;
-      toast('「'+l.name+'」に署名した'); updateHUD(); save();
-    }})).concat([{ label:'今は署名しない', fn:null }]));
+  let html = '<h3>法令の書</h3><p style="margin:4px 0">4日に1回、1つだけ署名できる。取り消しはできない。</p>';
+  if (S.laws.length)
+    html += '<div class="stat"><span>署名済み</span><b>'+S.laws.map(id=>LAWS.find(l=>l.id===id).name).join('、')+'</b></div>';
+  if (!remain.length) html += '<p>署名できる法令はもうない。</p>';
+  else if (cd > 0) html += '<p>次の法令まであと'+cd+'日。</p>';
+  else html += remain.slice(0,3).map((l,i)=>
+    '<div class="row"><button data-law="'+i+'" style="flex:1;text-align:left">'+l.name+
+    '<small style="display:block;color:#b3c0d4">'+l.desc+'</small></button></div>').join('');
+  showSheet(html);
+  $('sheet').querySelectorAll('[data-law]').forEach(b=>b.onclick=()=>{
+    const l = remain.slice(0,3)[+b.dataset.law];
+    S.laws.push(l.id); S.lastLawDay = S.day;
+    toast('「'+l.name+'」に署名した');
+    const bl = $('btnLaw'); if (bl) bl.classList.remove('glow');
+    hideSheet(); updateHUD(); save();
+  });
+}
+function showExploreSheet(){
+  const spot = EXPLORE_SPOTS[S.exploreIdx % EXPLORE_SPOTS.length];
+  showSheet('<h3>探索隊</h3>' +
+    (S.explore
+      ? '<p>「'+S.explore.spot+'」へ出発中。帰還まであと'+S.explore.days+'日。派遣中の5人は働けない。</p>'
+      : '<p>5人を「'+spot+'」へ派遣する。3日後に資源・生存者・蒸気コアのいずれかを持ち帰る（事故の可能性あり）。派遣中は労働力が5人減る。</p>' +
+        '<div class="row"><button id="btnDispatch">探索隊を派遣する</button></div>'));
+  const bd = $('btnDispatch');
+  if (bd) bd.onclick = ()=>{ dispatchExplore(); showExploreSheet(); };
 }
 function dispatchExplore(){
   if (S.explore){ toast('探索隊は出発中（あと'+S.explore.days+'日）'); return; }
@@ -949,8 +1196,8 @@ function dailyTick(){
     [{ label:'耐え抜く', fn:null }]);
   // 法令の知らせ
   if (S.day - S.lastLawDay >= 4 && LAWS.some(l=>!hasLaw(l.id)))
-    $('btnLaw').classList.add('glow');
-  else $('btnLaw').classList.remove('glow');
+    { const bl=$('btnLaw'); if(bl) bl.classList.add('glow'); }
+  else { const bl=$('btnLaw'); if(bl) bl.classList.remove('glow'); }
 
   // 勝敗
   if (S.day > 100){ endGame(true); return; }
@@ -978,6 +1225,7 @@ function updateHUD(){
   $('hTemp').textContent = t+'℃';
   $('hTemp').className = 'temp' + (S.day>=91 ? ' storm' : '');
   $('hForecast').textContent = S.day>=91 ? '大嵐' : '明日 '+tempOf(S.day+1)+'℃';
+  $('thermoFill').style.height = clamp(((-t)-15)/70*100,0,100)+'%';
   $('hCoal').textContent = Math.floor(S.res.coal);
   $('hWood').textContent = Math.floor(S.res.wood);
   $('hFood').textContent = Math.floor(S.res.food);
@@ -1038,6 +1286,7 @@ function startGame(state){
   $('hud').style.display = 'block';
   $('toolbar').style.display = 'block';
   applyStateToScene();
+  refreshCatBar();
   refreshBuildMenu();
   updateHUD();
   if (!Object.keys(S.buildings).length)
@@ -1075,6 +1324,13 @@ function animate(now){
   snowGeo.attributes.position.needsUpdate = true;
   // 大炉の炎のゆらぎ
   fireLight.intensity = fireBase * (0.9 + Math.random()*0.2);
+  // 光るマスの脈動
+  if (gridGroup.visible){
+    const pulse = 0.82 + Math.sin(now*0.004)*0.28;
+    for (const cell of cells)
+      if (cell.glow) cell.glow.material.opacity = (cell.glow.userData.baseOp||0.15) * pulse;
+  }
+  if (ghost) ghost.material.opacity = 0.52 + Math.sin(now*0.006)*0.14;
   // 日数進行
   if (S && !S.paused && !S.over && $('modalWrap').style.display!=='flex'){
     dayTimer += dt * S.speed;
