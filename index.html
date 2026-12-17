@@ -175,16 +175,19 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 /* ================= 定数・定義 ================= */
 const SAVE_KEY = 'hyoro-frost-3d-v1';
 const DAY_SEC = 12;
+/* 大炉（底円盤の直径5.8）に対してマスが小さくならないよう、
+   各層の奥行きを3.6〜4.2取り、層ごとのマス数も減らして1マスを大きくする。
+   住居の実寸は最内層でも約3.5あり、大炉と釣り合う。 */
 const RINGS = [
-  { r0: 3.4,  r1: 5.6,  n: 8  },
-  { r0: 5.6,  r1: 8.0,  n: 12 },
-  { r0: 8.0,  r1: 10.6, n: 16 },
-  { r0: 10.6, r1: 13.4, n: 20 },
+  { r0: 3.2,  r1: 6.8,  n: 6  },
+  { r0: 6.8,  r1: 10.6, n: 9  },
+  { r0: 10.6, r1: 14.6, n: 12 },
+  { r0: 14.6, r1: 18.8, n: 15 },
 ];
-const SPECIAL = { // "ring-sector" -> 種別
-  '3-2':'coal','3-9':'coal','3-15':'coal','2-5':'coal',
+const SPECIAL = { // "ring-sector" -> 種別（新しいマス数 6/9/12/15 に合わせた配置）
+  '3-2':'coal','3-8':'coal','3-13':'coal','2-5':'coal',
   '2-1':'forest','2-7':'forest','2-11':'forest',
-  '3-5':'forest','3-12':'forest','3-18':'forest',
+  '3-5':'forest','3-11':'forest','3-14':'forest',
 };
 const BUILDINGS = {
   tent: { name:'住居', size:0.98,   img:'tent.webp', glb:null, cost:{wood:15},          workers:0,  cap:10,
@@ -246,17 +249,17 @@ container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x16233c);
-scene.fog = new THREE.Fog(0x16233c, 34, 85);
+scene.fog = new THREE.Fog(0x16233c, 46, 112);
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 300);
-camera.position.set(0, 26, 30);
+camera.position.set(0, 35, 40);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.46;
 controls.minDistance = 8;
-controls.maxDistance = 60;
+controls.maxDistance = 78;
 controls.target.set(0, 0, 0);
 // 1本指:回転 / 2本指:ピンチズーム+ドラッグ移動（OrbitControls標準）
 
@@ -265,10 +268,10 @@ const sun = new THREE.DirectionalLight(0xffe0b8, 1.6);
 sun.position.set(18, 30, 10);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left=-22; sun.shadow.camera.right=22;
-sun.shadow.camera.top=22; sun.shadow.camera.bottom=-22;
+sun.shadow.camera.left=-27; sun.shadow.camera.right=27;
+sun.shadow.camera.top=27; sun.shadow.camera.bottom=-27;
 scene.add(sun);
-const fireLight = new THREE.PointLight(0xff8c3a, 60, 26, 1.8);
+const fireLight = new THREE.PointLight(0xff8c3a, 60, 38, 1.8);
 fireLight.position.set(0, 4.5, 0);
 scene.add(fireLight);
 
@@ -427,23 +430,23 @@ const trunkMat = new THREE.MeshStandardMaterial({ color:0x4a3826, roughness:1 })
 const coalMat = new THREE.MeshStandardMaterial({ color:0x1d1d24, roughness:0.55, metalness:0.25 });
 function scatterProps(cell){
   const g = new THREE.Group();
-  const n = cell.special==='forest' ? 7 : 5;
+  const n = cell.special==='forest' ? 9 : 7;
   for (let i=0;i<n;i++){
     const a = cell.a0 + (cell.a1-cell.a0)*(0.15+0.7*Math.random());
     const r = RINGS[cell.ring].r0 + (RINGS[cell.ring].r1-RINGS[cell.ring].r0)*(0.18+0.64*Math.random());
     const x = r*Math.cos(a), z = r*Math.sin(a);
     if (cell.special==='forest'){
-      const h = 1.1+Math.random()*0.9;
+      const h = 1.6+Math.random()*1.2;
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,0.35,6), trunkMat);
       trunk.position.set(x,0.17,z);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.34,h,8), treeMat);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.48,h,8), treeMat);
       cone.position.set(x,0.3+h/2,z); cone.castShadow = true;
-      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(0.2,h*0.45,8),
+      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(0.28,h*0.45,8),
         new THREE.MeshStandardMaterial({color:0xe8f0f8,roughness:1}));
       snowCap.position.set(x,0.3+h*0.78,z);
       g.add(trunk, cone, snowCap);
     } else {
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28+Math.random()*0.3), coalMat);
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42+Math.random()*0.42), coalMat);
       rock.position.set(x,0.2,z);
       rock.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);
       rock.castShadow = true;
@@ -464,7 +467,7 @@ const roadGroup = new THREE.Group(); scene.add(roadGroup);
 const roadMeshes = {};
 const edges = [], edgeById = {}, edgePickMeshes = [];
 const BOUND_R = [RINGS[0].r0, RINGS[0].r1, RINGS[1].r1, RINGS[2].r1, RINGS[3].r1];
-const BOUND_N = [8, 24, 48, 80, 20];   // 隣り合う層のマス数の公倍数で細分
+const BOUND_N = [6, 18, 36, 60, 15];   // 隣り合う層のマス数（6/9/12/15）の公倍数で細分
 BOUND_R.forEach((r, L) => {
   const n = BOUND_N[L];
   for (let i=0;i<n;i++){
@@ -517,16 +520,16 @@ function edgeGeometry(e, halfW, y){
 }
 const edgeGlowGroup = new THREE.Group(); edgeGlowGroup.visible=false; scene.add(edgeGlowGroup);
 for (const e of edges){
-  const m = new THREE.Mesh(edgeGeometry(e, 0.27, 0.045), roadMat);
+  const m = new THREE.Mesh(edgeGeometry(e, 0.34, 0.045), roadMat);
   m.receiveShadow = true; m.visible = false;
   roadGroup.add(m); roadMeshes[e.id]=m;
   // 道路モード時に境界線が薄く光る
-  const glow = new THREE.Mesh(edgeGeometry(e, 0.16, 0.065),
+  const glow = new THREE.Mesh(edgeGeometry(e, 0.20, 0.065),
     new THREE.MeshBasicMaterial({ color:0xffc46b, transparent:true, opacity:0.35,
       depthWrite:false, side:THREE.DoubleSide }));
   edgeGlowGroup.add(glow); e.glow = glow;
   // タップ判定用（太め・不可視）
-  const pick = new THREE.Mesh(edgeGeometry(e, 0.5, 0.06),
+  const pick = new THREE.Mesh(edgeGeometry(e, 0.62, 0.06),
     new THREE.MeshBasicMaterial({ visible:false, side:THREE.DoubleSide }));
   pick.userData.edgeId = e.id;
   scene.add(pick); edgePickMeshes.push(pick);
@@ -541,7 +544,7 @@ function nearestEdge(clientX, clientY){
 }
 function showEdgeHighlight(e, ok){
   highlight.geometry.dispose();
-  highlight.geometry = edgeGeometry(e, 0.34, 0.075);
+  highlight.geometry = edgeGeometry(e, 0.42, 0.075);
   highlight.material.color.set(ok===false ? 0xff5a4a : 0x8fe39a);
   highlight.visible = true;
 }
@@ -549,7 +552,7 @@ function showEdgeHighlight(e, ok){
 /* ================= 大炉（gen.glb） ================= */
 const genGroup = new THREE.Group(); scene.add(genGroup);
 {
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(3.3,3.5,0.35,40),
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(3.02,3.16,0.35,40),
     new THREE.MeshStandardMaterial({ color:0x4c4238, roughness:0.9 }));
   base.position.y = 0.17; base.receiveShadow = true;
   genGroup.add(base);
@@ -673,8 +676,8 @@ function warmth(cell, conn){
     const hc = cellById[id];
     if (!isConnected(hc, conn)) continue;
     const d = Math.hypot(cell.x-hc.x, cell.z-hc.z);
-    if (d < 4.4) w = Math.max(w,2);
-    else if (d < 6.2) w = Math.max(w,1);
+    if (d < 6.4) w = Math.max(w,2);   // マス拡大に合わせて蒸気ハブの暖房範囲も拡大
+    else if (d < 9.0) w = Math.max(w,1);
   }
   return w; // 2=暖かい 1=肌寒い 0=凍結
 }
@@ -871,6 +874,7 @@ function showHelp(){
     '<p>・<b>建設</b>：下のカテゴリ（住居／資源／食料・医療／インフラ）から建物カードを選び、薄く光るマスをタップ。赤いマスには建てられない。タッチでは1回目でプレビュー、同じマスをもう一度タップで確定。<br>' +
     '・<b>道路</b>：マスとマスの境界線（円周と放射線）をタップして引く。建物の周囲の境界道路が大炉までつながれば働く（最内層は大炉に隣接するので道路不要）。<br>' +
     '・<b>暖房</b>：内側ほど暖かい。大炉の火力を上げるか、蒸気ハブで外側を暖める。凍結した建物は止まる。<br>' +
+    '・<b>野宿</b>：住居が無い住人は大炉の周りで野宿する。大炉が燃えている限り凍えないが、希望は少しずつ下がる。住居を建てれば解消する。<br>' +
     '・<b>炭鉱</b>は炭層、<b>製材所</b>は凍結林のマス限定。林は伐り尽くすと消える。<br>' +
     '・<b>人員</b>：建物をタップすると詳細パネルが開く。0／半分／満員のクイック配置あり。<br>' +
     '・<b>法令</b>は4日に1回署名できる。取り消し不可。<br>' +
@@ -1167,6 +1171,8 @@ function dailyTick(){
   const storm = S.day >= 91;
 
   // 大炉の石炭消費
+  // その日に大炉が燃えていたか（消費で石炭が0になっても、その日は暖かかった扱い）
+  const genBurning = S.genLevel>0 && S.res.coal>0;
   let coalUse = [0,18,30,45][S.genLevel] * (S.overdrive?1.8:1);
   if (S.genLevel>0){
     if (S.res.coal >= coalUse) S.res.coal -= coalUse;
@@ -1224,6 +1230,12 @@ function dailyTick(){
   // 住居と病気
   const cap = housingCap();
   const homeless = Math.max(0, S.pop - cap);
+  /* 住居が無い住人は大炉の周りで野宿する。大炉が燃えている限り
+     暖房範囲内で凍えることはなく、凍死もしない。野宿の不利は
+     小さな病気リスクと希望・不満への緩やかな影響だけ。
+     大炉が止まれば野宿者はそのまま寒さに晒される。 */
+  const shelteredHomeless = genBurning ? homeless : 0;
+  const exposedHomeless = homeless - shelteredHomeless;
   let coldHomes = 0, chillyHomes = 0;
   for (const id in S.buildings){
     if (S.buildings[id].type!=='tent') continue;
@@ -1231,9 +1243,11 @@ function dailyTick(){
     if (w===0) coldHomes += BUILDINGS.tent.cap;
     else if (w===1) chillyHomes += BUILDINGS.tent.cap;
   }
-  const coldRatio = S.pop ? Math.min(1,(homeless+coldHomes)/S.pop) : 0;
+  const coldRatio = S.pop ? Math.min(1,(exposedHomeless+coldHomes)/S.pop) : 0;
   const chillyRatio = S.pop ? Math.min(1,chillyHomes/S.pop) : 0;
-  let newSick = S.pop * (coldRatio*0.10 + chillyRatio*0.035 + (storm?0.02:0) + (hungry?0.04:0));
+  const outdoorRatio = S.pop ? shelteredHomeless/S.pop : 0;
+  let newSick = S.pop * (coldRatio*0.10 + chillyRatio*0.035 + outdoorRatio*0.012
+    + (storm && !genBurning ? 0.02 : 0) + (hungry?0.04:0));
   S.sick = clamp(S.sick + newSick, 0, S.pop);
 
   // 医療
@@ -1252,7 +1266,8 @@ function dailyTick(){
   }
   // 病死・凍死
   const untreated = Math.max(0, S.sick - healCap);
-  let deaths = Math.floor(untreated*0.06 + homeless*(storm?0.05:0.015));
+  let deaths = Math.floor(untreated*0.06 + exposedHomeless*(storm?0.05:0.015));
+  // 大炉の周りで野宿している住人は凍死しない（病死のみあり得る）
   if (deaths>0){
     deaths = Math.min(deaths, S.pop);
     S.pop -= deaths; S.dead += deaths;
@@ -1264,7 +1279,11 @@ function dailyTick(){
 
   // 希望・不満
   let dHope = 0, dDis = 0;
-  if (homeless>0){ dHope -= 2.2; dDis += 2.4; }
+  if (exposedHomeless>0){ dHope -= 2.2; dDis += 2.4; }
+  else if (shelteredHomeless>0){
+    const r = S.pop ? shelteredHomeless/S.pop : 0;
+    dHope -= 0.9*r; dDis += 1.0*r;   // 野宿は不利だが、凍えるよりはずっとまし
+  }
   if (coldRatio>0.25){ dHope -= 2.0; dDis += 2.2; }
   if (hungry){ dHope -= 3.0; dDis += 3.4; }
   if (S.sick > S.pop*0.2){ dHope -= 1.6; dDis += 1.8; }
@@ -1340,7 +1359,8 @@ function updateHUD(){
   const warns = [];
   if (S.genLevel>0 && S.res.coal < 40) warns.push('石炭が少ない');
   if (S.res.food < S.pop*0.38*2) warns.push('食料が少ない');
-  if (housingCap() < S.pop) warns.push('住居不足');
+  if (housingCap() < S.pop)
+    warns.push(S.genLevel>0 && S.res.coal>0 ? '住居不足（大炉の周りで野宿中）' : '住居不足・野宿者が凍えている');
   if (S.hope < 25) warns.push('希望が危険');
   if (S.dis > 75) warns.push('不満が危険');
   if (S.overdrive && S.pressure > 60) warns.push('大炉の圧力が危険');
@@ -1365,6 +1385,12 @@ function loadSave(){
 function applyStateToScene(){
   for (const id in buildingMeshes) removeBuildingVisual(id);
   S.roads = S.roads.filter(id=>edgeById[id]);   // 旧形式（マス単位）の道路は破棄
+  for (const id in S.buildings){
+    const cell = cellById[id], def = BUILDINGS[S.buildings[id].type];
+    if (!cell || !def || (def.only && cell.special!==def.only)) delete S.buildings[id];
+  }
+  for (const id in S.forest)
+    if (!cellById[id] || cellById[id].special!=='forest') delete S.forest[id];
   for (const id in roadMeshes) roadMeshes[id].visible = S.roads.includes(id);
   for (const id in S.buildings)
     makeBuildingVisual(cellById[id], S.buildings[id].type);
@@ -1388,7 +1414,7 @@ function startGame(state){
   refreshBuildMenu();
   updateHUD();
   if (!Object.keys(S.buildings).length)
-    toast('まず住居と炭鉱を建てよう。建設ボタンから');
+    toast('住人は大炉の周りで野宿している。まず住居と炭鉱を建てよう');
 }
 const saved = loadSave();
 if (saved && !saved.over){
@@ -1407,8 +1433,8 @@ function animate(now){
   const dt = Math.min(0.1, (now-last)/1000); last = now;
   controls.update();
   // カメラのパン範囲制限
-  controls.target.x = clamp(controls.target.x,-16,16);
-  controls.target.z = clamp(controls.target.z,-16,16);
+  controls.target.x = clamp(controls.target.x,-22,22);
+  controls.target.z = clamp(controls.target.z,-22,22);
   controls.target.y = 0;
   // 降雪
   const p = snowGeo.attributes.position.array;
