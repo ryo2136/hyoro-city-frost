@@ -214,19 +214,19 @@ const SPECIAL = { // "ring-sector" -> 種別（マス数 9/15/21/27 に合わせ
   '3-6':'forest','3-16':'forest','3-25':'forest',
 };
 const BUILDINGS = {
-  tent: { name:'住居', size:0.98,   img:'tent.webp', glb:'tent.glb', cost:{wood:10},          workers:0,  cap:10,
+  tent: { name:'住居', size:1.35,   img:'tent.webp', glb:'tent.glb', cost:{wood:10},          workers:0,  cap:10,
           desc:'10人が住める。暖かい内側に建てるのが基本。' },
-  coal: { name:'炭鉱', size:1.0,   img:'coal.webp', glb:'coal.glb', cost:{wood:20,steel:5},  workers:10, prod:{coal:26},
+  coal: { name:'炭鉱', size:1.3,   img:'coal.webp', glb:'coal.glb', cost:{wood:20,steel:5},  workers:10, prod:{coal:26},
           only:'coal', desc:'炭層のマス限定。石炭を掘る。' },
-  wood: { name:'製材所', size:1.0, img:'wood.webp', glb:'wood.glb', cost:{wood:10},          workers:8,  prod:{wood:18},
+  wood: { name:'製材所', size:1.3, img:'wood.webp', glb:'wood.glb', cost:{wood:10},          workers:8,  prod:{wood:18},
           only:'forest', desc:'凍結林のマス限定。伐り尽くすと林は消える。' },
-  food: { name:'狩猟小屋', size:0.92, img:'food.webp', glb:'food.glb', cost:{wood:15},        workers:6,  prod:{food:16},
+  food: { name:'狩猟小屋', size:1.25, img:'food.webp', glb:'food.glb', cost:{wood:15},        workers:6,  prod:{food:16},
           desc:'雪原で食料を獲る。' },
-  steel:{ name:'鉄鉱山', size:1.0, img:'coal.webp', glb:null, cost:{wood:20,steel:5},  workers:10, prod:{steel:7},
+  steel:{ name:'鉄鉱山', size:1.3, img:'coal.webp', glb:null, cost:{wood:20,steel:5},  workers:10, prod:{steel:7},
           minRing:2, desc:'外側のマス（3層目以降）に建設。鉄を掘る。' },
-  med:  { name:'医療所', size:0.95, img:'med.webp',  glb:'med.glb', cost:{wood:15,steel:5},  workers:5,  heal:6,
+  med:  { name:'医療所', size:1.3, img:'med.webp',  glb:'med.glb', cost:{wood:15,steel:5},  workers:5,  heal:6,
           desc:'病人を治療する。暖かい場所でないと働けない。' },
-  hub:  { name:'蒸気ハブ', size:1.0, img:'hub.webp', glb:'hub.glb', cost:{wood:10,steel:5,core:1}, workers:0, hub:true,
+  hub:  { name:'蒸気ハブ', size:1.3, img:'hub.webp', glb:'hub.glb', cost:{wood:10,steel:5,core:1}, workers:0, hub:true,
           desc:'周囲を暖める。蒸気コア1個が必要。石炭を少し消費。' },
 };
 const CATEGORIES = [
@@ -314,8 +314,9 @@ controls.maxDistance = 78;
 controls.target.set(0, 0, 0);
 // 1本指:回転 / 2本指:ピンチズーム+ドラッグ移動（OrbitControls標準）
 
-scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x33415e, 0.95));
-const sun = new THREE.DirectionalLight(0xffe0b8, 1.6);
+scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x55627e, 1.5));
+scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+const sun = new THREE.DirectionalLight(0xffe0b8, 2.3);
 sun.position.set(18, 30, 10);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -527,8 +528,8 @@ function hideGhost(){
 
 /* 特殊マスの小道具（炭の岩・凍結林の木） */
 const propGroup = new THREE.Group(); scene.add(propGroup);
-const treeMat = new THREE.MeshStandardMaterial({ color:0x356b52, roughness:1 });
-const trunkMat = new THREE.MeshStandardMaterial({ color:0x4a3826, roughness:1 });
+const treeMat = new THREE.MeshStandardMaterial({ color:0xd7e2ee, roughness:1 }); // 凍結林は白い枯れ木。緑はない
+const trunkMat = new THREE.MeshStandardMaterial({ color:0x8a7a68, roughness:1 });
 const coalMat = new THREE.MeshStandardMaterial({ color:0x2e2e3a, roughness:0.5, metalness:0.3, emissive:0x0a0d16 });
 function scatterProps(cell){
   const g = new THREE.Group();
@@ -578,7 +579,7 @@ function makeLabelSprite(text, fg, bg){
 for (const cell of cells){
   if (!cell.special) continue;
   const label = cell.special==='forest'
-    ? makeLabelSprite('🌲 凍結林', '#bfffc8', 'rgba(16,52,34,.82)')
+    ? makeLabelSprite('凍結林', '#e8f2ff', 'rgba(34,48,70,.82)')
     : makeLabelSprite('⛏ 炭層', '#d8e8ff', 'rgba(24,34,54,.82)');
   label.position.set(cell.x, cell.special==='forest' ? 3.1 : 1.9, cell.z);
   specialGroup.add(label);
@@ -711,8 +712,8 @@ new GLTFLoader().load('gen.glb', gltf => {
   const m = gltf.scene;
   const box = new THREE.Box3().setFromObject(m);
   const size = box.getSize(new THREE.Vector3());
-  const scale = 5.8 / Math.max(size.x, size.z);      // 底円盤を直径5.8に
-  m.scale.set(scale, scale*1.15, scale);
+  const scale = 4.4 / Math.max(size.x, size.z);      // 底円盤を直径4.4に（家との比率を合わせる）
+  m.scale.set(scale, scale, scale);
   m.position.y = 0.3 - box.min.y*scale;              // 原点=底中心の前提
   m.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; } });
   genGroup.add(m);
@@ -756,7 +757,7 @@ function makeBuildingVisual(cell, type){
       const box = new THREE.Box3().setFromObject(m);
       const size = box.getSize(new THREE.Vector3());
       let s = fit / Math.max(size.x, size.z);
-      if (size.y*s > fit*1.7) s = fit*1.7/size.y;   // 高さもマス基準で頭打ち
+      if (size.y*s > fit*2.2) s = fit*2.2/size.y;   // 高さもマス基準で頭打ち
       m.scale.setScalar(s);
       m.position.y = 0.14 - box.min.y*s;
       m.rotation.y = -cell.am + Math.PI/2;
@@ -955,7 +956,7 @@ function refreshGlow(){
     if (!cell.glow) continue;
     let color = 0xffc46b, op = 0.13;               // 暖色の薄い光
     if (cell.special==='coal'){ color = 0x9fb4d8; op = 0.20; }
-    if (cell.special==='forest'){ color = 0x7fd08a; op = 0.20; }
+    if (cell.special==='forest'){ color = 0xbdd4ea; op = 0.20; }
     if (mode==='build' && buildType){
       const r = canPlace(cell, buildType);
       color = r.ok ? 0xffc46b : 0xff5a4a;          // 建設可能=暖色 / 不可=赤み
@@ -1155,19 +1156,27 @@ function hideSheet(){
 function showGenSheet(){
   const coalUse = coalUsePerDay();
   const temp = tempOf(S.day);
-  const stockDays = coalUse>0 ? Math.floor(S.res.coal/coalUse) : null;
+  // 産出分（炭鉱＋手掘り）を含めた実質の稼働日数
+  const bal = dailyBalance();
+  const coalProd = (bal.coal && bal.coal.prod) || 0;
+  const runDays = use => {
+    if (use<=0) return null;
+    const net = use - coalProd;
+    return net<=0 ? '産出で賄える' : '約'+Math.floor(S.res.coal/net)+'日';
+  };
+  const stockDays = runDays(coalUse);
   // 各火力で1層目の住居が何℃になるか（断熱+1込み）
   const rows = [0,1,2,3].map(l=>{
     const use = l===0 ? 0 : [0,18,30,45][l] * (0.6+0.4*S.genRange) * (S.overdrive?1.8:1);
     const t1 = l===0 ? temp : temp + (l + (S.overdrive?1:0) + 1)*10;
-    const days = use>0 ? Math.floor(S.res.coal/use) : null;
+    const days = runDays(use);
     return '<div class="stat"><span>火力'+l+'</span><b>石炭'+Math.round(use)+'/日'+
-      (days!==null ? '（在庫で'+days+'日）' : '')+' ／ 範囲内の住居 '+t1+'℃</b></div>';
+      (days!==null ? '（'+days+'）' : '')+' ／ 範囲内の住居 '+t1+'℃</b></div>';
   }).join('');
   showSheet(
     '<h3>大炉（ジェネレーター）</h3>' +
     '<div>火力 Lv' + S.genLevel + ' ／ 範囲 Lv' + S.genRange + '（' + (S.genRange+1) + '層目まで） ／ 石炭消費 約' + Math.round(coalUse) + '/日' +
-    (stockDays!==null ? ' ／ 在庫で約'+stockDays+'日' : '') +
+    (stockDays!==null ? ' ／ 稼働 '+stockDays+'（産出 +'+Math.round(coalProd)+'/日込み）' : '') +
     (S.overdrive ? ' ／ <b style="color:#ffb3b3">過負荷中 圧力' + Math.round(S.pressure) + '%</b>' : '') + '</div>' +
     '<div style="color:#a9bdd6;font-size:13px;margin:4px 0">建物の温度＝外気温＋暖房レベル×10℃。火力がそのままレベルになり、範囲の外は暖房なし。住居は断熱+1。範囲を広げると石炭が増える。過負荷は全域+1だが石炭1.8倍、圧力が限界を超えると爆発する。外気温 '+temp+'℃。</div>' +
     rows +
@@ -1241,7 +1250,7 @@ function placeBuilding(cell, type){
   const autoW = def.workers ? Math.min(def.workers, freeWorkers()) : 0;
   S.buildings[cell.id] = { type, workers:autoW };
   makeBuildingVisual(cell, type);
-  if (cell.props && type!=='wood') cell.props.visible = false;
+  if (cell.props) cell.props.visible = false; // 建てたら木も岩も消える（製材所も同じ）
   toast(def.name+'を建設した' + (autoW?('（労働者'+autoW+'人配置）'):'') + (isConnected(cell,connectedRoads())?'':'。道路をつなげないと働かない'));
   hideGhost(); previewCell = null;
   refreshBuildMenu(); refreshGlow(); updateHUD(); save();
@@ -1951,7 +1960,7 @@ function applyStateToScene(){
     if (!cell.props) continue;
     const b = S.buildings[cell.id];
     if (cell.special==='forest' && (S.forest[cell.id]||0)<=0) cell.props.visible = false;
-    else if (b && b.type!=='wood') cell.props.visible = false;
+    else if (b) cell.props.visible = false;
     else cell.props.visible = true;
   }
 }
