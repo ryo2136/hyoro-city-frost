@@ -274,6 +274,7 @@ function newState(){
     genLevel:1, genRange:1, overdrive:false, pressure:0,
     buildings:{}, roads:[], forest:{},
     laws:[], lastLawDay:-99, explore:null, exploreIdx:0,
+    promise:null, lastPromiseDay:-99,
     dissentDone:{}, dead:0,
   };
 }
@@ -1396,6 +1397,93 @@ function exploreReturn(){
   showModal('探索隊の帰還', '<p>「'+spot+'」から探索隊が帰った。'+msg+'</p>',
     [{ label:'わかった', fn:null }]);
 }
+
+/* ================= 約束 =================
+   住民の要求に期限付きで応えるか、断るか。
+   引き受けて守れば希望が上がり、破れば大きく下がる。
+   断ればその場で少し下がるが、背負わなくて済む。 */
+const PROMISES = [
+  { id:'housing', days:3,
+    ask:'野宿している者たちが、炉のそばに集まってきた。「屋根をください。あと3日、雪の上で眠るのはもう限界です」',
+    goal:'3日以内に、全員が住める住居を用意する',
+    check:()=> housingCap() >= S.pop,
+    done:'約束は守られた。新しい住居に灯りがともり、人々はあなたを信じ始めた。',
+    fail:'3日が過ぎた。野宿者たちは何も言わず、雪の上に座り直した。約束は、破るためにあるのではない。' },
+  { id:'sick', days:3,
+    ask:'医療所の前で、病人の家族が訴えた。「治療を受けられない者が増えています。3日以内に、病人を減らしてください」',
+    goal:'3日以内に、病人の数を今の半分以下にする',
+    check:(base)=> S.sick <= base*0.5,
+    done:'病人は減った。医療所から歩いて出てくる者の姿に、街の空気が少し緩んだ。',
+    fail:'病人は減らなかった。担架の列は伸び、家族たちはもう訴えることすらしなくなった。' },
+  { id:'warm', days:2,
+    ask:'凍えた住居の住人が、震えながら言った。「家の中が外と変わりません。2日以内に、暖かくしてください」',
+    goal:'2日以内に、凍結した住居をなくす',
+    check:()=>{ const conn=connectedRoads();
+      for (const id in S.buildings)
+        if (S.buildings[id].type==='tent' && warmth(cellById[id],conn)===0) return false;
+      return true; },
+    done:'住居に暖かさが戻った。その夜、子供たちは布団の中で眠れた。',
+    fail:'住居は凍えたままだった。住人は炉の周りに移り、家は雪に埋もれていく。' },
+  { id:'food', days:3,
+    ask:'配給の列から声が上がった。「このままでは飢えます。3日以内に、食料の備えを見せてください」',
+    goal:'3日以内に、食料を人口の2日分以上貯める',
+    check:()=> S.res.food >= S.pop*2,
+    done:'倉庫に食料が積まれた。配給の列のざわめきは、いつの間にか消えていた。',
+    fail:'倉庫は空のままだった。人々は配給の椀を見つめ、黙って列を離れた。' },
+  { id:'coal', days:3,
+    ask:'炉守が報告に来た。「石炭の備えが心もとない。3日以内に、炉を止めないだけの備蓄を」',
+    goal:'3日以内に、石炭を今の火力で5日分以上貯める',
+    check:()=> S.res.coal >= Math.max(1,coalUsePerDay())*5,
+    done:'石炭の山が高くなった。炉守は頷き、火の番に戻っていった。',
+    fail:'備蓄は増えなかった。炉守は黙って火を見つめている。火が消える日を、彼は数えている。' },
+];
+function promiseCandidates(){
+  const conn = connectedRoads();
+  const out = [];
+  if (housingCap() < S.pop) out.push('housing');
+  if (S.sick > S.pop*0.12) out.push('sick');
+  let coldHome=false;
+  for (const id in S.buildings)
+    if (S.buildings[id].type==='tent' && warmth(cellById[id],conn)===0) coldHome=true;
+  if (coldHome) out.push('warm');
+  if (S.res.food < S.pop*2) out.push('food');
+  if (S.res.coal < Math.max(1,coalUsePerDay())*5) out.push('coal');
+  return out;
+}
+function maybePromise(){
+  if (S.promise || S.day - S.lastPromiseDay < 6 || S.day < 4 || S.day >= 91) return;
+  const cands = promiseCandidates();
+  if (!cands.length) return;
+  const def = PROMISES.find(x=>x.id===cands[Math.floor(Math.random()*cands.length)]);
+  S.lastPromiseDay = S.day;
+  showModal('住民の訴え',
+    '<p>'+def.ask+'</p><p style="color:#d8c9a3">約束: '+def.goal+'</p>',
+    [
+      { label:'約束する', sub:'守れば希望+10 ／ 破れば希望-14・不満+10', fn:()=>{
+          S.promise = { id:def.id, deadline:S.day+def.days, base:Math.max(1,S.sick) };
+          toast('約束した。期限は'+S.promise.deadline+'日目');
+          updateHUD(); save();
+        } },
+      { label:'断る', sub:'希望-4・不満+4', fn:()=>{
+          S.hope = clamp(S.hope-4,0,100); S.dis = clamp(S.dis+4,0,100);
+          updateHUD(); save();
+        } },
+    ]);
+}
+function checkPromise(){
+  if (!S.promise) return;
+  const def = PROMISES.find(x=>x.id===S.promise.id);
+  if (!def){ S.promise=null; return; }
+  if (def.check(S.promise.base)){
+    S.promise = null;
+    S.hope = clamp(S.hope+10,0,100); S.dis = clamp(S.dis-6,0,100);
+    showModal('約束を守った', '<p>'+def.done+'</p>', [{ label:'よかった', fn:null }]);
+  } else if (S.day >= S.promise.deadline){
+    S.promise = null;
+    S.hope = clamp(S.hope-14,0,100); S.dis = clamp(S.dis+10,0,100);
+    showModal('約束を破った', '<p>'+def.fail+'</p>', [{ label:'……', fn:null }]);
+  }
+}
 function dissentEvent(){
   showModal('離反派の動き',
     '<p>探索隊が持ち帰った話が、街を揺らしている。「南の都市はまだ生きている。ここに残れば凍え死ぬだけだ」。帰郷を望む一派が集会を開き、人数は日に日に増えている。放っておけば街は割れる。</p>',
@@ -1553,6 +1641,10 @@ function dailyTick(){
   if (storm){ dHope -= 1.2; dDis += 1.0; }
   S.hope = clamp(S.hope+dHope,0,100);
   S.dis  = clamp(S.dis+dDis,0,100);
+
+  // 約束
+  checkPromise();
+  maybePromise();
 
   // 探索
   if (S.explore){
@@ -1719,6 +1811,10 @@ function updateHUD(){
   if (S.hope < 25) warns.push('希望が危険');
   if (S.dis > 75) warns.push('不満が危険');
   if (S.overdrive && S.pressure > 60) warns.push('大炉の圧力が危険');
+  if (S.promise){
+    const def = PROMISES.find(x=>x.id===S.promise.id);
+    if (def) warns.push('約束: '+def.goal+'（あと'+Math.max(0,S.promise.deadline-S.day)+'日）');
+  }
   const w = $('warn');
   if (warns.length){ w.textContent = '⚠ ' + warns.join(' ／ '); w.style.display='block'; }
   else w.style.display = 'none';
@@ -1738,6 +1834,8 @@ function loadSave(){
     const s = JSON.parse(raw);
     if (!s || typeof s.day!=='number') return null;
     if (typeof s.genRange!=='number') s.genRange = 1; // 旧セーブ移行
+    if (!('promise' in s)) s.promise = null;
+    if (typeof s.lastPromiseDay!=='number') s.lastPromiseDay = -99;
     return s;
   }catch(e){ return null; }
 }
