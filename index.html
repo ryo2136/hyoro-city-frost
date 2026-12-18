@@ -152,10 +152,10 @@
     <span class="res"><span class="ic">核</span><b id="hCore">0</b></span>
   </div>
   <div class="row" style="margin-top:4px">
-    <span class="res"><span class="ic">人</span><b id="hPop">0</b></span>
-    <span class="res"><span class="ic">労</span><b id="hFree">0</b></span>
-    <span class="res"><span class="ic">病</span><b id="hSick">0</b></span>
-    <span class="res"><span class="ic">家</span><b id="hHouse">0</b></span>
+    <span class="res">人口 <b id="hPop">0</b></span>
+    <span class="res" id="hFreeWrap">余り労働者 <b id="hFree">0</b></span>
+    <span class="res">病人 <b id="hSick">0</b></span>
+    <span class="res">住居 <b id="hHouse">0</b></span>
     <span class="meter">希望 <span class="bar"><i id="hopeBar"></i></span><b id="hHope">0</b></span>
     <span class="meter">不満 <span class="bar"><i id="disBar"></i></span><b id="hDis">0</b></span>
     <button id="pauseBtn" class="hudbtn">⏸ 停止</button>
@@ -230,10 +230,7 @@ const BUILDINGS = {
           desc:'周囲を暖める。蒸気コア1個が必要。石炭を少し消費。' },
 };
 const CATEGORIES = [
-  { id:'home',  name:'住居',     icon:'家', types:['tent'] },
-  { id:'res',   name:'資源',     icon:'炭', types:['coal','wood','steel'] },
-  { id:'life',  name:'食料・医療', icon:'食', types:['food','med'] },
-  { id:'infra', name:'インフラ', icon:'核', types:['hub'] },
+  { id:'build', name:'建設', icon:'建', types:['tent','coal','wood','food','steel','med','hub'] },
 ];
 const LAWS = [
   { id:'emergency', unlock:()=>(S.day>=6), pair:'extended', name:'緊急シフト', desc:'生産+25%。不満がじわじわ増える。',
@@ -1049,7 +1046,7 @@ function showPlaceBar(type){
   const prod = def.prod ? Object.entries(def.prod).map(([k,v])=>
     ({coal:'石炭',wood:'木材',food:'食料',steel:'鉄'}[k])+' +'+v+'/日').join('、') : '';
   const bits = ['<b>'+costText(def.cost)+'</b>'];
-  if (def.workers) bits.push('人員'+def.workers+'人');
+  if (def.workers) bits.push('人員'+def.workers+'人（余り'+freeWorkers()+'人）');
   if (prod) bits.push(prod);
   if (def.cap) bits.push('収容'+def.cap+'人');
   if (def.heal) bits.push('治療'+def.heal+'人/日');
@@ -1204,7 +1201,9 @@ function showBuildingSheet(cell){
     '<h3>' + def.name + '</h3>' +
     '<img src="'+def.img+'" style="width:100%;height:96px;object-fit:cover;border-radius:8px;border:1px solid rgba(216,184,120,.45)">' +
     '<div class="stat"><span>状態</span><b>' + status + '</b></div>' + extra +
-    (def.workers ? '<div class="stat"><span>人員</span><b>' + b.workers + ' / ' + def.workers + '人</b></div>' +
+    (def.workers ? '<div class="stat"><span>人員</span><b>' + b.workers + ' / ' + def.workers + '人（余り労働者 ' + freeWorkers() + '人）</b></div>' +
+      (def.prod ? '<div class="stat"><span>生産見込み</span><b>' + Object.entries(def.prod).map(([k,v])=>
+        ({coal:'石炭',wood:'木材',food:'食料',steel:'鉄'}[k])+' +'+(v*(b.workers/def.workers)*(w===1?0.5:w===0?0:1)).toFixed(1)+'/日').join('、') + '</b></div>' : '') +
       '<div class="row"><button id="wMinus">−</button><button id="wPlus">＋</button>' +
       '<button id="wZero">0人</button><button id="wHalf">半分</button><button id="wFull">満員</button></div>' : '') +
     '<div class="row"><button id="bDemo">解体（木材半分返却）</button></div>');
@@ -1238,10 +1237,12 @@ function placeBuilding(cell, type){
   const chk = canPlace(cell, type);
   if (!chk.ok){ toast(chk.reason); return; }
   pay(def.cost);
-  S.buildings[cell.id] = { type, workers:0 };
+  // 建てた直後に、余っている労働者を自動で入れる（後から調整できる）
+  const autoW = def.workers ? Math.min(def.workers, freeWorkers()) : 0;
+  S.buildings[cell.id] = { type, workers:autoW };
   makeBuildingVisual(cell, type);
   if (cell.props && type!=='wood') cell.props.visible = false;
-  toast(def.name+'を建設した' + (isConnected(cell,connectedRoads())?'':'。道路をつなげないと働かない'));
+  toast(def.name+'を建設した' + (autoW?('（労働者'+autoW+'人配置）'):'') + (isConnected(cell,connectedRoads())?'':'。道路をつなげないと働かない'));
   hideGhost(); previewCell = null;
   refreshBuildMenu(); refreshGlow(); updateHUD(); save();
   if (mode==='build' && buildType===type) showPlaceBar(type);
@@ -1881,7 +1882,9 @@ function updateHUD(){
   $('hSteel').textContent = Math.floor(S.res.steel);
   $('hCore').textContent = S.res.core;
   $('hPop').textContent = S.pop;
-  $('hFree').textContent = freeWorkers();
+  const free = freeWorkers();
+  $('hFree').textContent = free + '人';
+  $('hFreeWrap').style.color = free>0 ? '#8fe39a' : '#e8e2d4';
   $('hSick').textContent = Math.floor(S.sick);
   $('hHouse').textContent = housingCap()+'/'+S.pop;
   $('hHope').textContent = Math.round(S.hope);
