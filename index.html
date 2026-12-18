@@ -181,9 +181,11 @@
 
 <div id="title">
   <h1>氷炉の街</h1>
-  <p>大炉を中心に、蜘蛛の巣状のマスへ街を築く。<br>
-  道路で大炉とつながった建物だけが働く。内側は暖かく、外側は蒸気ハブが要る。<br>
-  気温は-20℃から-80℃へ。91日目からは大嵐。100日生き延びろ。</p>
+  <p>1886年。火山の冬が世界を覆い、南の都市は次々と凍りついた。<br>
+  あなたたちは北へ逃れ、クレーターの底に残された大炉を見つけた。<br>
+  石炭を焚けば、この炉の周りだけが人の住める場所になる。<br>
+  気温は-20℃から-80℃へ。91日目からは大嵐が来る。<br>
+  100日を生き延びれば、春の兆しが見えるはずだ。</p>
   <button id="btnStart">始める</button>
   <button id="btnContinue" class="sub" style="display:none">続きから</button>
   <button id="btnNew" class="sub" style="display:none">最初からやり直す</button>
@@ -234,14 +236,30 @@ const CATEGORIES = [
   { id:'infra', name:'インフラ', icon:'核', types:['hub'] },
 ];
 const LAWS = [
-  { id:'emergency', name:'緊急シフト', desc:'生産+25%。不満がじわじわ増える。' },
-  { id:'child',     name:'児童労働',   desc:'労働可能人口+15%。希望が下がる。' },
-  { id:'soup',      name:'薄いスープ', desc:'食料消費-35%。不満が増える。' },
-  { id:'radical',   name:'過激な治療', desc:'医療所の治療量2倍。たまに死者が出る。' },
-  { id:'burial',    name:'雪中葬',     desc:'死者による希望低下を半分にする。' },
-  { id:'order',     name:'秩序の維持', desc:'不満の上昇を半分にする。' },
-  { id:'faith',     name:'信仰の集い', desc:'希望が毎日少し回復する。' },
-  { id:'extra',     name:'追加配給',   desc:'食料消費+30%。希望が回復し不満が下がる。' },
+  { id:'emergency', name:'緊急シフト', desc:'生産+25%。不満がじわじわ増える。',
+    why:'石炭の山は日に日に低くなり、炉の火は弱まる一方だ。工夫でどうにかなる段階は過ぎた。残る手は、人を長く働かせることだけだ。',
+    after:'その夜から、職場の灯りは消えなくなった。生産は伸びた。だが炉の周りに集まる人々の目から、少しずつ光が消えていく。' },
+  { id:'child',     name:'児童労働',   desc:'労働可能人口+15%。希望が下がる。',
+    why:'子供たちは炉のそばで遊んでいる。大人たちは雪の中で倒れていく。この街に、遊んでいられる者はもういない。',
+    after:'小さな手が石炭を運び始めた。母親たちは何も言わない。言えば、この街が持たないことを知っているからだ。' },
+  { id:'soup',      name:'薄いスープ', desc:'食料消費-35%。不満が増える。',
+    why:'倉庫の食料を数えた者は、皆同じ顔をした。このままでは嵐の前に尽きる。水で薄めれば、腹は膨れる。味は、諦めるしかない。',
+    after:'配給の列で、誰かが椀の中を覗き込んで笑った。笑うしかなかったのだ。その夜、空腹で泣く子供の声は少しだけ減った。' },
+  { id:'radical',   name:'過激な治療', desc:'医療所の治療量2倍。たまに死者が出る。',
+    why:'医療所の前には、凍傷で指を失いかけた者が列を作っている。丁寧な治療を待つ間に、彼らは死ぬ。速く、荒く、それでも救うしかない。',
+    after:'手術は速くなった。助かる者は増えた。だが時々、担架の上の布が顔まで引き上げられる。医師はもう、家族の顔を見ようとしない。' },
+  { id:'burial',    name:'雪中葬',     desc:'死者による希望低下を半分にする。',
+    why:'死者をそのままにしておくわけにはいかない。だが凍った地面に穴は掘れない。雪に埋め、名を刻み、祈る。それがこの街の葬儀になる。',
+    after:'炉から少し離れた雪原に、小さな標が並び始めた。人々は通りがかりに足を止める。死者を悼む場所があることが、生きる理由にもなる。' },
+  { id:'order',     name:'秩序の維持', desc:'不満の上昇を半分にする。',
+    why:'配給の列で喧嘩が絶えない。噂が噂を呼び、不満は雪崩のように膨らむ。街を守るには、まず街の中を治めなければならない。',
+    after:'見回りの足音が夜の街に響くようになった。騒ぎは減った。だが人々は、炉のそばでも声を潜めて話すようになった。' },
+  { id:'faith',     name:'信仰の集い', desc:'希望が毎日少し回復する。',
+    why:'人はパンだけでは生きられない。明日も炉が燃えると信じられなければ、今夜を越えられない。祈りの場が要る。',
+    after:'夕方、炉の周りに人々が集まり、誰かが短い祈りを唱える。信じる者も、信じない者も、そこに立つ。立てる場所があることが救いだった。' },
+  { id:'extra',     name:'追加配給',   desc:'食料消費+30%。希望が回復し不満が下がる。',
+    why:'倉庫に余裕があるうちに、人々の腹と心を満たしておく。嵐の前に、街が一つになっておく必要がある。',
+    after:'その夜の配給は、久しぶりに温かく、量も多かった。誰かが歌い出した。炉の火が、いつもより明るく見えた。' },
 ];
 const EXPLORE_SPOTS = ['輸送船の残骸','見捨てられた集落','生存者の野営地','補給倉庫','氷の洞窟','難民の列'];
 
@@ -253,7 +271,7 @@ function newState(){
     res:{ coal:200, wood:160, food:120, steel:30, core:1 },
     piles:{ wood:400, coal:300, steel:120 }, // 周囲の資源の山（手で集められる）
     pop:80, sick:0, hope:55, dis:20,
-    genLevel:1, overdrive:false, pressure:0,
+    genLevel:1, genRange:1, overdrive:false, pressure:0,
     buildings:{}, roads:[], forest:{},
     laws:[], lastLawDay:-99, explore:null, exploreIdx:0,
     dissentDone:{}, dead:0,
@@ -811,22 +829,39 @@ function isConnected(cell, conn){
 }
 function heatRing(){
   if (S.genLevel===0 || S.res.coal<=0) return -1;
-  return S.genLevel + (S.overdrive?1:0); // Lv1→1層目まで暖かい
+  return S.genRange + 1; // 範囲Lv1→2層目まで
 }
-function warmth(cell, conn){
-  let w = 0;
-  const hr = heatRing();
-  if (cell.ring <= hr) w = 2;
-  else if (cell.ring === hr+1) w = 1;
+/* 暖房レベル: 建物の温度 = 外気温 + レベル×10℃。
+   大炉の火力がそのままレベルになり、外側の層ほど1段ずつ下がる。
+   過負荷は全域+1。蒸気ハブは周囲に火力相当のレベルを与える。
+   住居は断熱+1。レベルは重ならない（最大値を取る）。 */
+function heatLevel(cell, conn){
+  let lv = 0;
+  if (S.genLevel>0 && S.res.coal>0 && cell.ring <= S.genRange+1)
+    lv = S.genLevel + (S.overdrive?1:0);
   for (const id in S.buildings){
     if (S.buildings[id].type !== 'hub') continue;
     const hc = cellById[id];
     if (!isConnected(hc, conn)) continue;
     const d = Math.hypot(cell.x-hc.x, cell.z-hc.z);
-    if (d < 5.4) w = Math.max(w,2);   // 蒸気ハブの暖房範囲（隣接マス程度）
-    else if (d < 8.0) w = Math.max(w,1);
+    if (d < 5.4) lv = Math.max(lv, Math.max(1,S.genLevel));
+    else if (d < 8.0) lv = Math.max(lv, Math.max(1,S.genLevel)-1);
   }
-  return w; // 2=暖かい 1=肌寒い 0=凍結
+  return lv;
+}
+function coalUsePerDay(){
+  return S.genLevel===0 ? 0 : [0,18,30,45][S.genLevel] * (0.6+0.4*S.genRange) * (S.overdrive?1.8:1);
+}
+function buildingTemp(cell, conn, type){
+  const insul = type==='tent' ? 1 : 0;
+  return tempOf(S.day) + (heatLevel(cell,conn)+insul)*10;
+}
+function warmth(cell, conn){
+  const b = S.buildings[cell.id];
+  const t = buildingTemp(cell, conn, b ? b.type : null);
+  if (t >= -10) return 2;   // 暖かい
+  if (t >= -30) return 1;   // 肌寒い（効率半分）
+  return 0;                 // 凍結（停止）
 }
 function housingCap(){
   let cap = 0;
@@ -1089,19 +1124,37 @@ function hideSheet(){
   if (mode==='build' && buildType) showPlaceBar(buildType);
 }
 function showGenSheet(){
-  const coalUse = [0,18,30,45][S.genLevel] * (S.overdrive?1.8:1);
+  const coalUse = coalUsePerDay();
+  const temp = tempOf(S.day);
+  const stockDays = coalUse>0 ? Math.floor(S.res.coal/coalUse) : null;
+  // 各火力で1層目の住居が何℃になるか（断熱+1込み）
+  const rows = [0,1,2,3].map(l=>{
+    const use = l===0 ? 0 : [0,18,30,45][l] * (0.6+0.4*S.genRange) * (S.overdrive?1.8:1);
+    const t1 = l===0 ? temp : temp + (l + (S.overdrive?1:0) + 1)*10;
+    const days = use>0 ? Math.floor(S.res.coal/use) : null;
+    return '<div class="stat"><span>火力'+l+'</span><b>石炭'+Math.round(use)+'/日'+
+      (days!==null ? '（在庫で'+days+'日）' : '')+' ／ 範囲内の住居 '+t1+'℃</b></div>';
+  }).join('');
   showSheet(
     '<h3>大炉（ジェネレーター）</h3>' +
-    '<div>火力 Lv' + S.genLevel + ' ／ 石炭消費 約' + Math.round(coalUse) + '/日' +
+    '<div>火力 Lv' + S.genLevel + ' ／ 範囲 Lv' + S.genRange + '（' + (S.genRange+1) + '層目まで） ／ 石炭消費 約' + Math.round(coalUse) + '/日' +
+    (stockDays!==null ? ' ／ 在庫で約'+stockDays+'日' : '') +
     (S.overdrive ? ' ／ <b style="color:#ffb3b3">過負荷中 圧力' + Math.round(S.pressure) + '%</b>' : '') + '</div>' +
-    '<div style="color:#a9bdd6;font-size:13px">火力を上げると暖房範囲が広がる。過負荷はさらに1層広がるが石炭1.8倍、圧力が限界を超えると爆発する。</div>' +
+    '<div style="color:#a9bdd6;font-size:13px;margin:4px 0">建物の温度＝外気温＋暖房レベル×10℃。火力がそのままレベルになり、範囲の外は暖房なし。住居は断熱+1。範囲を広げると石炭が増える。過負荷は全域+1だが石炭1.8倍、圧力が限界を超えると爆発する。外気温 '+temp+'℃。</div>' +
+    rows +
     '<div class="row">' +
     [0,1,2,3].map(l=>'<button data-gen="'+l+'" class="'+(S.genLevel===l?'on':'')+'">火力'+l+'</button>').join('') +
-    '<button id="btnOver" class="'+(S.overdrive?'on':'')+'">過負荷 '+(S.overdrive?'ON':'OFF')+'</button></div>');
+    '<button id="btnOver" class="'+(S.overdrive?'on':'')+'">過負荷 '+(S.overdrive?'ON':'OFF')+'</button></div>' +
+    '<div class="row">' +
+    [1,2,3].map(l=>'<button data-range="'+l+'" class="'+(S.genRange===l?'on':'')+'">範囲'+l+'（'+(l+1)+'層まで）</button>').join('') +
+    '</div>');
   $('sheet').querySelectorAll('[data-gen]').forEach(b=>b.onclick=()=>{
     S.genLevel = +b.dataset.gen; showGenSheet(); updateHUD(); save();
   });
   $('btnOver').onclick = ()=>{ S.overdrive = !S.overdrive; showGenSheet(); updateHUD(); save(); };
+  $('sheet').querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{
+    S.genRange = +b.dataset.range; showGenSheet(); updateHUD(); save();
+  });
 }
 function showBuildingSheet(cell){
   const b = S.buildings[cell.id];
@@ -1299,14 +1352,15 @@ function showLaws(manual){
   else if (cd > 0) html += '<p>次の法令まであと'+cd+'日。</p>';
   else html += remain.slice(0,3).map((l,i)=>
     '<div class="row"><button data-law="'+i+'" style="flex:1;text-align:left">'+l.name+
+    '<small style="display:block;color:#d8c9a3;margin:3px 0">'+l.why+'</small>'+
     '<small style="display:block;color:#b3c0d4">'+l.desc+'</small></button></div>').join('');
   showSheet(html);
   $('sheet').querySelectorAll('[data-law]').forEach(b=>b.onclick=()=>{
     const l = remain.slice(0,3)[+b.dataset.law];
     S.laws.push(l.id); S.lastLawDay = S.day;
-    toast('「'+l.name+'」に署名した');
     const bl = $('btnLaw'); if (bl) bl.classList.remove('glow');
     hideSheet(); updateHUD(); save();
+    showModal('法令「'+l.name+'」', '<p>'+l.after+'</p>', [{ label:'……', fn:null }]);
   });
 }
 function showExploreSheet(){
@@ -1333,18 +1387,18 @@ function exploreReturn(){
   S.explore = null;
   const r = Math.random();
   let msg;
-  if (r < 0.22){ S.res.core += 1; S.res.steel += 15; msg = '蒸気コア1個と鉄15を持ち帰った。'; }
-  else if (r < 0.45){ const n = 8+Math.floor(Math.random()*10); S.pop += n; msg = '生存者'+n+'人を連れて帰った。'; }
-  else if (r < 0.7){ S.res.food += 60; S.res.wood += 40; msg = '食料60と木材40を持ち帰った。'; }
-  else if (r < 0.9){ S.res.coal += 90; msg = '石炭90を持ち帰った。'; }
-  else { S.pop = Math.max(0,S.pop-3); msg = '吹雪で3人が戻らなかった。収穫もない。'; }
+  if (r < 0.22){ S.res.core += 1; S.res.steel += 15; msg = '雪に埋もれた機械の残骸から、蒸気コア1個と鉄15を掘り出した。コアはまだ温かかった。'; }
+  else if (r < 0.45){ const n = 8+Math.floor(Math.random()*10); S.pop += n; msg = '凍えた生存者'+n+'人を連れて帰った。彼らは炉の火を見て泣いた。住む場所と食料が要る。'; }
+  else if (r < 0.7){ S.res.food += 60; S.res.wood += 40; msg = '放棄された備蓄から食料60と木材40を持ち帰った。持ち主の姿は、どこにもなかった。'; }
+  else if (r < 0.9){ S.res.coal += 90; msg = '石炭90を持ち帰った。今夜も炉は燃え続ける。'; }
+  else { S.pop = Math.max(0,S.pop-3); msg = '吹雪に巻かれ、3人が戻らなかった。残りの者は何も持ち帰れなかった。'; }
   S.hope = clamp(S.hope+4,0,100);
   showModal('探索隊の帰還', '<p>「'+spot+'」から探索隊が帰った。'+msg+'</p>',
     [{ label:'わかった', fn:null }]);
 }
 function dissentEvent(){
   showModal('離反派の動き',
-    '<p>「この街はもう持たない。南へ行くべきだ」と訴える一派が集会を開いている。放っておけば街は割れる。</p>',
+    '<p>探索隊が持ち帰った話が、街を揺らしている。「南の都市はまだ生きている。ここに残れば凍え死ぬだけだ」。帰郷を望む一派が集会を開き、人数は日に日に増えている。放っておけば街は割れる。</p>',
     [
       { label:'武力で鎮圧する', sub:'不満+15、希望-10', fn:()=>{ S.dis=clamp(S.dis+15,0,100); S.hope=clamp(S.hope-10,0,100); } },
       { label:'食料を配ってなだめる', sub:'食料-40、希望+10、不満-10', fn:()=>{
@@ -1363,7 +1417,7 @@ function dailyTick(){
   // 大炉の石炭消費
   // その日に大炉が燃えていたか（消費で石炭が0になっても、その日は暖かかった扱い）
   const genBurning = S.genLevel>0 && S.res.coal>0;
-  let coalUse = [0,18,30,45][S.genLevel] * (S.overdrive?1.8:1);
+  let coalUse = coalUsePerDay();
   if (S.genLevel>0){
     if (S.res.coal >= coalUse) S.res.coal -= coalUse;
     else { S.res.coal = 0; toast('石炭が尽きた。大炉が止まる'); }
@@ -1375,7 +1429,7 @@ function dailyTick(){
       const dead = 3+Math.floor(Math.random()*5);
       S.pop = Math.max(0, S.pop-dead); S.dead += dead;
       S.hope = clamp(S.hope-12,0,100); S.dis = clamp(S.dis+10,0,100);
-      showModal('大炉の爆発', '<p>圧力に耐えきれず大炉が爆発した。'+dead+'人が死んだ。過負荷は解除された。</p>',
+      showModal('大炉の爆発', '<p>悲鳴のような蒸気の音のあと、大炉が爆発した。'+dead+'人が死んだ。火は消えていない。だが人々は知ってしまった。この炉は、街を守るものであると同時に、街を殺しうるものだということを。</p>',
         [{ label:'……', fn:null }]);
     }
   } else S.pressure = Math.max(0, S.pressure-25);
@@ -1510,7 +1564,7 @@ function dailyTick(){
     if (S.day===d && !S.dissentDone[d]){ S.dissentDone[d]=true; dissentEvent(); }
   }
   if (S.day===91) showModal('大嵐',
-    '<p>気温は-80℃に達した。ここから10日間、嵐が街を叩き続ける。石炭と食料と希望を守り抜け。</p>',
+    '<p>空が白く閉ざされ、気温は-80℃に達した。探索隊は戻らず、狩りもできない。ここから10日間、嵐が街を叩き続ける。貯めた石炭と食料、そして希望だけが武器だ。</p>',
     [{ label:'耐え抜く', fn:null }]);
   // 法令の知らせ
   if (S.day - S.lastLawDay >= 4 && LAWS.some(l=>!hasLaw(l.id)))
@@ -1529,8 +1583,8 @@ function endGame(won, reason){
   S.over = true; S.won = won;
   showModal(won ? '生存' : '陥落',
     '<p>' + (won
-      ? '100日を生き延びた。嵐は過ぎ、空に薄く光が戻る。人口'+S.pop+'人、死者'+S.dead+'人。街は残った。'
-      : reason + '<br>'+S.day+'日目、人口'+S.pop+'人、死者'+S.dead+'人。') + '</p>',
+      ? '100日を生き延びた。嵐は過ぎ、空に薄く光が戻る。人口'+S.pop+'人、死者'+S.dead+'人。署名した法令の数は'+S.laws.length+'。この街が何を犠牲にして生き残ったかは、生き残った者だけが知っている。'
+      : reason + '<br>'+S.day+'日目、人口'+S.pop+'人、死者'+S.dead+'人。炉の火は、やがて雪に埋もれて消えた。') + '</p>',
     [{ label:'最初からやり直す', fn:()=>{ localStorage.removeItem(SAVE_KEY); location.reload(); } }]);
   save();
 }
@@ -1571,7 +1625,7 @@ function dailyBalance(){
   }
   // 消費: 大炉＋蒸気ハブ
   if (S.genLevel>0){
-    const use = [0,18,30,45][S.genLevel] * (S.overdrive?1.8:1);
+    const use = coalUsePerDay();
     bal.coal.use += use; bal.coal.useParts.push(['大炉 Lv'+S.genLevel+(S.overdrive?' 過負荷':''), use]);
   }
   let hubs = 0;
@@ -1683,6 +1737,7 @@ function loadSave(){
     if (!raw) return null;
     const s = JSON.parse(raw);
     if (!s || typeof s.day!=='number') return null;
+    if (typeof s.genRange!=='number') s.genRange = 1; // 旧セーブ移行
     return s;
   }catch(e){ return null; }
 }
