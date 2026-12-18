@@ -236,30 +236,42 @@ const CATEGORIES = [
   { id:'infra', name:'インフラ', icon:'核', types:['hub'] },
 ];
 const LAWS = [
-  { id:'emergency', name:'緊急シフト', desc:'生産+25%。不満がじわじわ増える。',
+  { id:'emergency', pair:'extended', name:'緊急シフト', desc:'生産+25%。不満がじわじわ増える。',
     why:'石炭の山は日に日に低くなり、炉の火は弱まる一方だ。工夫でどうにかなる段階は過ぎた。残る手は、人を長く働かせることだけだ。',
     after:'その夜から、職場の灯りは消えなくなった。生産は伸びた。だが炉の周りに集まる人々の目から、少しずつ光が消えていく。' },
-  { id:'child',     name:'児童労働',   desc:'労働可能人口+15%。希望が下がる。',
+  { id:'child', pair:'shelter',     name:'児童労働',   desc:'労働可能人口+15%。希望が下がる。',
     why:'子供たちは炉のそばで遊んでいる。大人たちは雪の中で倒れていく。この街に、遊んでいられる者はもういない。',
     after:'小さな手が石炭を運び始めた。母親たちは何も言わない。言えば、この街が持たないことを知っているからだ。' },
-  { id:'soup',      name:'薄いスープ', desc:'食料消費-35%。不満が増える。',
+  { id:'soup', pair:'extra',      name:'薄いスープ', desc:'食料消費-35%。不満が増える。',
     why:'倉庫の食料を数えた者は、皆同じ顔をした。このままでは嵐の前に尽きる。水で薄めれば、腹は膨れる。味は、諦めるしかない。',
     after:'配給の列で、誰かが椀の中を覗き込んで笑った。笑うしかなかったのだ。その夜、空腹で泣く子供の声は少しだけ減った。' },
-  { id:'radical',   name:'過激な治療', desc:'医療所の治療量2倍。たまに死者が出る。',
+  { id:'radical', pair:'sustain',   name:'過激な治療', desc:'医療所の治療量2倍。たまに死者が出る。',
     why:'医療所の前には、凍傷で指を失いかけた者が列を作っている。丁寧な治療を待つ間に、彼らは死ぬ。速く、荒く、それでも救うしかない。',
     after:'手術は速くなった。助かる者は増えた。だが時々、担架の上の布が顔まで引き上げられる。医師はもう、家族の顔を見ようとしない。' },
-  { id:'burial',    name:'雪中葬',     desc:'死者による希望低下を半分にする。',
+  { id:'burial', pair:'pit',    name:'雪中葬',     desc:'死者による希望低下を半分にする。',
     why:'死者をそのままにしておくわけにはいかない。だが凍った地面に穴は掘れない。雪に埋め、名を刻み、祈る。それがこの街の葬儀になる。',
     after:'炉から少し離れた雪原に、小さな標が並び始めた。人々は通りがかりに足を止める。死者を悼む場所があることが、生きる理由にもなる。' },
-  { id:'order',     name:'秩序の維持', desc:'不満の上昇を半分にする。',
+  { id:'order', pair:'faith',     name:'秩序の維持', desc:'不満の上昇を半分にする。',
     why:'配給の列で喧嘩が絶えない。噂が噂を呼び、不満は雪崩のように膨らむ。街を守るには、まず街の中を治めなければならない。',
     after:'見回りの足音が夜の街に響くようになった。騒ぎは減った。だが人々は、炉のそばでも声を潜めて話すようになった。' },
-  { id:'faith',     name:'信仰の集い', desc:'希望が毎日少し回復する。',
+  { id:'faith', pair:'order',     name:'信仰の集い', desc:'希望が毎日少し回復する。',
     why:'人はパンだけでは生きられない。明日も炉が燃えると信じられなければ、今夜を越えられない。祈りの場が要る。',
     after:'夕方、炉の周りに人々が集まり、誰かが短い祈りを唱える。信じる者も、信じない者も、そこに立つ。立てる場所があることが救いだった。' },
-  { id:'extra',     name:'追加配給',   desc:'食料消費+30%。希望が回復し不満が下がる。',
+  { id:'extra', pair:'soup',     name:'追加配給',   desc:'食料消費+30%。希望が回復し不満が下がる。',
     why:'倉庫に余裕があるうちに、人々の腹と心を満たしておく。嵐の前に、街が一つになっておく必要がある。',
     after:'その夜の配給は、久しぶりに温かく、量も多かった。誰かが歌い出した。炉の火が、いつもより明るく見えた。' },
+  { id:'extended', pair:'emergency', name:'延長シフト', desc:'生産+12%。不満はほとんど増えない。',
+    why:'一日を少しだけ長くすれば、生産は伸びる。無理のない範囲で、と誰もが言う。だが「少し」が積み重なれば、それはもう少しではない。',
+    after:'就業の鐘が、少しだけ遅く鳴るようになった。誰も文句は言わない。疲れは、文句より先に体に来る。' },
+  { id:'shelter', pair:'child', name:'子供の保護', desc:'希望が毎日回復する。労働力は増えない。',
+    why:'子供たちを炉のそばで守る。それが、この街がまだ人間である証になる。労働力は増えない。だが希望は、石炭と同じくらい要る。',
+    after:'子供たちの笑い声が、炉の周りに戻った。大人たちはその声を聞きながら働く。守るものがあると、人は強くなる。' },
+  { id:'sustain', pair:'radical', name:'延命の維持', desc:'医療所で死なない。治療は遅い。',
+    why:'重傷者を切り捨てることはしない。治る見込みが薄くても、最後まで看る。医療所の床は埋まる。だが誰も、見捨てられはしない。',
+    after:'医療所では、回復の見込みのない者にも温かい毛布が掛けられる。治療は遅い。それでも家族は、ここに預けることを選ぶ。' },
+  { id:'pit', pair:'burial', name:'雪坑', desc:'死者による希望低下をなくす。希望が少し下がる。',
+    why:'死者を悼む時間も場所もない。雪に掘った坑へ運び、埋める。それだけだ。儀式は、生き残ってからでいい。',
+    after:'雪坑への道が、踏み固められて白く光っている。人々はその道を見ないようにして歩く。死者は数えられなくなった。' },
 ];
 const EXPLORE_SPOTS = ['輸送船の残骸','見捨てられた集落','生存者の野営地','補給倉庫','氷の洞窟','難民の列'];
 
@@ -1343,21 +1355,36 @@ renderer.domElement.addEventListener('pointermove', e=>{
 });
 
 /* ================= 法令・探索・イベント ================= */
+function lawPairs(){
+  // まだ決まっていない対を返す（片方が署名済みなら対ごと閉じている）
+  const seen = new Set(), out = [];
+  for (const l of LAWS){
+    if (seen.has(l.id)) continue;
+    seen.add(l.id); if (l.pair) seen.add(l.pair);
+    if (hasLaw(l.id) || (l.pair && hasLaw(l.pair))) continue;
+    out.push([l, LAWS.find(x=>x.id===l.pair)].filter(Boolean));
+  }
+  return out;
+}
 function showLaws(manual){
-  const remain = LAWS.filter(l=>!hasLaw(l.id));
+  const pairs = lawPairs();
   const cd = 4 - (S.day - S.lastLawDay);
-  let html = '<h3>法令の書</h3><p style="margin:4px 0">4日に1回、1つだけ署名できる。取り消しはできない。</p>';
+  let html = '<h3>法令の書</h3><p style="margin:4px 0">4日に1回、対になった法令のどちらか一方に署名できる。選ばなかった方は二度と選べない。取り消しもできない。</p>';
   if (S.laws.length)
     html += '<div class="stat"><span>署名済み</span><b>'+S.laws.map(id=>LAWS.find(l=>l.id===id).name).join('、')+'</b></div>';
-  if (!remain.length) html += '<p>署名できる法令はもうない。</p>';
+  if (!pairs.length) html += '<p>署名できる法令はもうない。</p>';
   else if (cd > 0) html += '<p>次の法令まであと'+cd+'日。</p>';
-  else html += remain.slice(0,3).map((l,i)=>
-    '<div class="row"><button data-law="'+i+'" style="flex:1;text-align:left">'+l.name+
-    '<small style="display:block;color:#d8c9a3;margin:3px 0">'+l.why+'</small>'+
-    '<small style="display:block;color:#b3c0d4">'+l.desc+'</small></button></div>').join('');
+  else {
+    const pair = pairs[0];
+    html += pair.map((l,i)=>
+      '<div class="row"><button data-law="'+i+'" style="flex:1;text-align:left">'+l.name+
+      '<small style="display:block;color:#d8c9a3;margin:3px 0">'+l.why+'</small>'+
+      '<small style="display:block;color:#b3c0d4">'+l.desc+'</small></button></div>').join('') +
+      '<p style="color:#a9bdd6;font-size:13px">どちらか一方を選ぶ。もう一方は、この街では二度と制定されない。</p>';
+  }
   showSheet(html);
   $('sheet').querySelectorAll('[data-law]').forEach(b=>b.onclick=()=>{
-    const l = remain.slice(0,3)[+b.dataset.law];
+    const l = pairs[0][+b.dataset.law];
     S.laws.push(l.id); S.lastLawDay = S.day;
     const bl = $('btnLaw'); if (bl) bl.classList.remove('glow');
     hideSheet(); updateHUD(); save();
@@ -1528,7 +1555,7 @@ function dailyTick(){
       S.res.coal = Math.max(0, S.res.coal-4);
 
   // 生産
-  let prodMul = hasLaw('emergency') ? 1.25 : 1;
+  let prodMul = hasLaw('emergency') ? 1.25 : hasLaw('extended') ? 1.12 : 1;
   for (const id in S.buildings){
     const b = S.buildings[id], def = BUILDINGS[b.type], cell = cellById[id];
     if (!def.prod || b.workers===0) continue;
@@ -1601,7 +1628,7 @@ function dailyTick(){
     if (b.type!=='med' || b.workers===0) continue;
     const cell = cellById[id];
     if (!isConnected(cell,conn) || warmth(cell,conn)===0) continue;
-    healCap += BUILDINGS.med.heal * (b.workers/BUILDINGS.med.workers) * (hasLaw('radical')?2:1);
+    healCap += BUILDINGS.med.heal * (b.workers/BUILDINGS.med.workers) * (hasLaw('radical')?2:hasLaw('sustain')?0.7:1);
   }
   const healed = Math.min(S.sick, healCap);
   S.sick -= healed;
@@ -1610,13 +1637,13 @@ function dailyTick(){
   }
   // 病死・凍死
   const untreated = Math.max(0, S.sick - healCap);
-  let deaths = Math.floor(untreated*0.06 + exposedHomeless*(storm?0.05:0.015));
+  let deaths = Math.floor(untreated*(hasLaw('sustain')?0.015:0.06) + exposedHomeless*(storm?0.05:0.015));
   // 大炉の周りで野宿している住人は凍死しない（病死のみあり得る）
   if (deaths>0){
     deaths = Math.min(deaths, S.pop);
     S.pop -= deaths; S.dead += deaths;
     S.sick = Math.max(0, S.sick-deaths);
-    const hopeLoss = deaths*1.6 * (hasLaw('burial')?0.5:1);
+    const hopeLoss = deaths*1.6 * (hasLaw('pit')?0:hasLaw('burial')?0.5:1);
     S.hope = clamp(S.hope-hopeLoss,0,100);
     toast(deaths+'人が死んだ');
   }
@@ -1632,6 +1659,9 @@ function dailyTick(){
   if (hungry){ dHope -= 3.0; dDis += 3.4; }
   if (S.sick > S.pop*0.2){ dHope -= 1.6; dDis += 1.8; }
   if (hasLaw('emergency')) dDis += 0.9;
+  if (hasLaw('extended')) dDis += 0.25;
+  if (hasLaw('shelter')) dHope += 0.9;
+  if (hasLaw('pit')) dHope -= 0.4;
   if (hasLaw('child')) dHope -= 0.5;
   if (hasLaw('soup')) dDis += 0.8;
   if (hasLaw('faith')) dHope += 1.1;
@@ -1659,7 +1689,7 @@ function dailyTick(){
     '<p>空が白く閉ざされ、気温は-80℃に達した。探索隊は戻らず、狩りもできない。ここから10日間、嵐が街を叩き続ける。貯めた石炭と食料、そして希望だけが武器だ。</p>',
     [{ label:'耐え抜く', fn:null }]);
   // 法令の知らせ
-  if (S.day - S.lastLawDay >= 4 && LAWS.some(l=>!hasLaw(l.id)))
+  if (S.day - S.lastLawDay >= 4 && lawPairs().length)
     { const bl=$('btnLaw'); if(bl) bl.classList.add('glow'); }
   else { const bl=$('btnLaw'); if(bl) bl.classList.remove('glow'); }
 
