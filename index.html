@@ -236,22 +236,22 @@ const CATEGORIES = [
   { id:'infra', name:'インフラ', icon:'核', types:['hub'] },
 ];
 const LAWS = [
-  { id:'emergency', pair:'extended', name:'緊急シフト', desc:'生産+25%。不満がじわじわ増える。',
+  { id:'emergency', unlock:()=>(S.day>=6), pair:'extended', name:'緊急シフト', desc:'生産+25%。不満がじわじわ増える。',
     why:'石炭の山は日に日に低くなり、炉の火は弱まる一方だ。工夫でどうにかなる段階は過ぎた。残る手は、人を長く働かせることだけだ。',
     after:'その夜から、職場の灯りは消えなくなった。生産は伸びた。だが炉の周りに集まる人々の目から、少しずつ光が消えていく。' },
-  { id:'child', pair:'shelter',     name:'児童労働',   desc:'労働可能人口+15%。希望が下がる。',
+  { id:'child', unlock:()=>(S.day>=10), pair:'shelter',     name:'児童労働',   desc:'労働可能人口+15%。希望が下がる。',
     why:'子供たちは炉のそばで遊んでいる。大人たちは雪の中で倒れていく。この街に、遊んでいられる者はもういない。',
     after:'小さな手が石炭を運び始めた。母親たちは何も言わない。言えば、この街が持たないことを知っているからだ。' },
-  { id:'soup', pair:'extra',      name:'薄いスープ', desc:'食料消費-35%。不満が増える。',
+  { id:'soup', unlock:()=>(S.res.food < S.pop*3 || S.day>=20), pair:'extra',      name:'薄いスープ', desc:'食料消費-35%。不満が増える。',
     why:'倉庫の食料を数えた者は、皆同じ顔をした。このままでは嵐の前に尽きる。水で薄めれば、腹は膨れる。味は、諦めるしかない。',
     after:'配給の列で、誰かが椀の中を覗き込んで笑った。笑うしかなかったのだ。その夜、空腹で泣く子供の声は少しだけ減った。' },
-  { id:'radical', pair:'sustain',   name:'過激な治療', desc:'医療所の治療量2倍。たまに死者が出る。',
+  { id:'radical', unlock:()=>(S.sick > S.pop*0.08 || S.day>=25), pair:'sustain',   name:'過激な治療', desc:'医療所の治療量2倍。たまに死者が出る。',
     why:'医療所の前には、凍傷で指を失いかけた者が列を作っている。丁寧な治療を待つ間に、彼らは死ぬ。速く、荒く、それでも救うしかない。',
     after:'手術は速くなった。助かる者は増えた。だが時々、担架の上の布が顔まで引き上げられる。医師はもう、家族の顔を見ようとしない。' },
-  { id:'burial', pair:'pit',    name:'雪中葬',     desc:'死者による希望低下を半分にする。',
+  { id:'burial', unlock:()=>(S.dead>=1 || S.day>=30), pair:'pit',    name:'雪中葬',     desc:'死者による希望低下を半分にする。',
     why:'死者をそのままにしておくわけにはいかない。だが凍った地面に穴は掘れない。雪に埋め、名を刻み、祈る。それがこの街の葬儀になる。',
     after:'炉から少し離れた雪原に、小さな標が並び始めた。人々は通りがかりに足を止める。死者を悼む場所があることが、生きる理由にもなる。' },
-  { id:'order', pair:'faith',     name:'秩序の維持', desc:'不満の上昇を半分にする。',
+  { id:'order', unlock:()=>(S.dissentDone[35] || S.dis>55 || S.day>=40), pair:'faith',     name:'秩序の維持', desc:'不満の上昇を半分にする。',
     why:'配給の列で喧嘩が絶えない。噂が噂を呼び、不満は雪崩のように膨らむ。街を守るには、まず街の中を治めなければならない。',
     after:'見回りの足音が夜の街に響くようになった。騒ぎは減った。だが人々は、炉のそばでも声を潜めて話すようになった。' },
   { id:'faith', pair:'order',     name:'信仰の集い', desc:'希望が毎日少し回復する。',
@@ -286,7 +286,7 @@ function newState(){
     genLevel:1, genRange:1, overdrive:false, pressure:0,
     buildings:{}, roads:[], forest:{},
     laws:[], lastLawDay:-99, explore:null, exploreIdx:0,
-    promise:null, lastPromiseDay:-99,
+    promise:null, appeal:null, lastPromiseDay:-99,
     dissentDone:{}, dead:0,
   };
 }
@@ -808,13 +808,14 @@ function tempWave(day){
 }
 function tempOf(day){
   if (day >= 91) return -80;
-  return Math.round(tempTrend(day) + tempWave(day));
+  // 原作同様、気温は10℃刻みでしか動かない
+  return Math.round((tempTrend(day) + tempWave(day))/10)*10;
 }
 function coldSnapAhead(){
   // 向こう5日で今より8℃以上下がる日があれば、その日と気温を返す
   const now = tempOf(S.day);
   for (let d=S.day+1; d<=Math.min(90,S.day+5); d++)
-    if (tempOf(d) <= now-8) return { day:d, temp:tempOf(d) };
+    if (tempOf(d) <= now-10) return { day:d, temp:tempOf(d) };
   return null;
 }
 function connectedRoads(){
@@ -1375,11 +1376,13 @@ renderer.domElement.addEventListener('pointermove', e=>{
 /* ================= 法令・探索・イベント ================= */
 function lawPairs(){
   // まだ決まっていない対を返す（片方が署名済みなら対ごと閉じている）
+  // 解禁条件を満たしていない対は、まだ法令の書に現れない
   const seen = new Set(), out = [];
   for (const l of LAWS){
     if (seen.has(l.id)) continue;
     seen.add(l.id); if (l.pair) seen.add(l.pair);
     if (hasLaw(l.id) || (l.pair && hasLaw(l.pair))) continue;
+    if (l.unlock && !l.unlock()) continue;
     out.push([l, LAWS.find(x=>x.id===l.pair)].filter(Boolean));
   }
   return out;
@@ -1387,10 +1390,19 @@ function lawPairs(){
 function showLaws(manual){
   const pairs = lawPairs();
   const cd = 4 - (S.day - S.lastLawDay);
-  let html = '<h3>法令の書</h3><p style="margin:4px 0">4日に1回、対になった法令のどちらか一方に署名できる。選ばなかった方は二度と選べない。取り消しもできない。</p>';
+  let html = '<h3>法令の書</h3>';
+  if (S.appeal){
+    const def = PROMISES.find(x=>x.id===S.appeal.id);
+    if (def) html += '<p style="color:#d8c9a3">'+def.ask+'</p>' +
+      '<p style="color:#ffb3b3">回答期限は'+S.appeal.answerBy+'日目。過ぎれば無視したことになる（希望-8・不満+8）。</p>' +
+      '<div class="row"><button id="btnAppealYes">約束する</button>' +
+      '<button id="btnAppealNo">断る</button></div><hr style="border-color:rgba(216,184,120,.3)">';
+  }
+  html += '<p style="margin:4px 0">4日に1回、対になった法令のどちらか一方に署名できる。選ばなかった方は二度と選べない。取り消しもできない。</p>';
   if (S.laws.length)
     html += '<div class="stat"><span>署名済み</span><b>'+S.laws.map(id=>LAWS.find(l=>l.id===id).name).join('、')+'</b></div>';
-  if (!pairs.length) html += '<p>署名できる法令はもうない。</p>';
+  const locked = LAWS.filter(l=>l.unlock && !l.unlock() && !hasLaw(l.id) && !(l.pair && hasLaw(l.pair))).length;
+  if (!pairs.length) html += '<p>'+(locked ? '今、署名できる法令はない。街の状況が変われば、新しい法令が書に現れる。' : '署名できる法令はもうない。')+'</p>';
   else if (cd > 0) html += '<p>次の法令まであと'+cd+'日。</p>';
   else {
     const pair = pairs[0];
@@ -1401,6 +1413,9 @@ function showLaws(manual){
       '<p style="color:#a9bdd6;font-size:13px">どちらか一方を選ぶ。もう一方は、この街では二度と制定されない。</p>';
   }
   showSheet(html);
+  const ay = $('btnAppealYes'), an = $('btnAppealNo');
+  if (ay) ay.onclick = ()=>{ answerAppeal(true); hideSheet(); };
+  if (an) an.onclick = ()=>{ answerAppeal(false); hideSheet(); };
   $('sheet').querySelectorAll('[data-law]').forEach(b=>b.onclick=()=>{
     const l = pairs[0][+b.dataset.law];
     S.laws.push(l.id); S.lastLawDay = S.day;
@@ -1496,24 +1511,44 @@ function promiseCandidates(){
   return out;
 }
 function maybePromise(){
-  if (S.promise || S.day - S.lastPromiseDay < 6 || S.day < 4 || S.day >= 91) return;
+  if (S.promise || S.appeal || S.day - S.lastPromiseDay < 6 || S.day < 4 || S.day >= 91) return;
   const cands = promiseCandidates();
   if (!cands.length) return;
   const def = PROMISES.find(x=>x.id===cands[Math.floor(Math.random()*cands.length)]);
   S.lastPromiseDay = S.day;
+  // 訴えはすぐには答えなくてよい。ただし回答期限は2日。
+  // 期限を過ぎて放置すれば、断るより重い代償になる。
+  S.appeal = { id:def.id, answerBy:S.day+2 };
   showModal('住民の訴え',
-    '<p>'+def.ask+'</p><p style="color:#d8c9a3">約束: '+def.goal+'</p>',
+    '<p>'+def.ask+'</p><p style="color:#d8c9a3">約束: '+def.goal+'</p>' +
+    '<p style="color:#a9bdd6;font-size:13px">答えは'+S.appeal.answerBy+'日目まで待つ。それを過ぎれば、無視したことになる。</p>',
     [
-      { label:'約束する', sub:'守れば希望+10 ／ 破れば希望-14・不満+10', fn:()=>{
-          S.promise = { id:def.id, deadline:S.day+def.days, base:Math.max(1,S.sick) };
-          toast('約束した。期限は'+S.promise.deadline+'日目');
-          updateHUD(); save();
-        } },
-      { label:'断る', sub:'希望-4・不満+4', fn:()=>{
-          S.hope = clamp(S.hope-4,0,100); S.dis = clamp(S.dis+4,0,100);
-          updateHUD(); save();
-        } },
+      { label:'約束する', sub:'守れば希望+10 ／ 破れば希望-14・不満+10', fn:()=>answerAppeal(true) },
+      { label:'断る', sub:'希望-4・不満+4', fn:()=>answerAppeal(false) },
+      { label:'考えさせてほしい', sub:'回答期限は'+S.appeal.answerBy+'日目', fn:()=>{ updateHUD(); save(); } },
     ]);
+}
+function answerAppeal(accept){
+  if (!S.appeal) return;
+  const def = PROMISES.find(x=>x.id===S.appeal.id);
+  S.appeal = null;
+  if (accept && def){
+    S.promise = { id:def.id, deadline:S.day+def.days, base:Math.max(1,S.sick) };
+    toast('約束した。期限は'+S.promise.deadline+'日目');
+  } else {
+    S.hope = clamp(S.hope-4,0,100); S.dis = clamp(S.dis+4,0,100);
+  }
+  updateHUD(); save();
+}
+function checkAppeal(){
+  if (!S.appeal) return;
+  if (S.day > S.appeal.answerBy){
+    S.appeal = null;
+    S.hope = clamp(S.hope-8,0,100); S.dis = clamp(S.dis+8,0,100);
+    showModal('訴えを無視した',
+      '<p>答えを待っていた人々は、やがて集まるのをやめた。断られることより、無視されることの方が人を傷つける。街の空気が重くなった。</p>',
+      [{ label:'……', fn:null }]);
+  }
 }
 function checkPromise(){
   if (!S.promise) return;
@@ -1692,6 +1727,7 @@ function dailyTick(){
 
   // 約束
   checkPromise();
+  checkAppeal();
   maybePromise();
 
   // 探索
@@ -1866,6 +1902,10 @@ function updateHUD(){
     const def = PROMISES.find(x=>x.id===S.promise.id);
     if (def) warns.push('約束: '+def.goal+'（あと'+Math.max(0,S.promise.deadline-S.day)+'日）');
   }
+  if (S.appeal){
+    const def = PROMISES.find(x=>x.id===S.appeal.id);
+    if (def) warns.push('訴えへの回答待ち: '+def.goal+'（'+S.appeal.answerBy+'日目まで）');
+  }
   const w = $('warn');
   if (warns.length){ w.textContent = '⚠ ' + warns.join(' ／ '); w.style.display='block'; }
   else w.style.display = 'none';
@@ -1886,6 +1926,7 @@ function loadSave(){
     if (!s || typeof s.day!=='number') return null;
     if (typeof s.genRange!=='number') s.genRange = 1; // 旧セーブ移行
     if (!('promise' in s)) s.promise = null;
+    if (!('appeal' in s)) s.appeal = null;
     if (typeof s.lastPromiseDay!=='number') s.lastPromiseDay = -99;
     return s;
   }catch(e){ return null; }
