@@ -795,9 +795,27 @@ const $ = id => document.getElementById(id);
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const hasLaw = id => S.laws.includes(id);
 
+/* 気温: -20℃から-70℃へ下がる趨勢に、寒波と緩みが重なる。
+   波は決定的（日数だけで決まる）ので、予報がそのまま当たる。
+   寒波の谷では趨勢より10℃低く、緩みの山では10℃高い。 */
+function tempTrend(day){
+  if (day >= 91) return -80;
+  return -20 - (day-1) * (50/89);
+}
+function tempWave(day){
+  if (day >= 91) return 0;
+  return Math.sin(day*0.55+2.6)*6 + Math.sin(day*0.23+1.7)*4;
+}
 function tempOf(day){
   if (day >= 91) return -80;
-  return Math.round(-20 - (day-1) * (50/89));
+  return Math.round(tempTrend(day) + tempWave(day));
+}
+function coldSnapAhead(){
+  // 向こう5日で今より8℃以上下がる日があれば、その日と気温を返す
+  const now = tempOf(S.day);
+  for (let d=S.day+1; d<=Math.min(90,S.day+5); d++)
+    if (tempOf(d) <= now-8) return { day:d, temp:tempOf(d) };
+  return null;
 }
 function connectedRoads(){
   const roads = new Set(S.roads.filter(id=>edgeById[id]));
@@ -1816,7 +1834,10 @@ function updateHUD(){
   const t = tempOf(S.day);
   $('hTemp').textContent = t+'℃';
   $('hTemp').className = 'temp' + (S.day>=91 ? ' storm' : '');
-  $('hForecast').textContent = S.day>=91 ? '大嵐' : '明日 '+tempOf(S.day+1)+'℃';
+  const snap = S.day<91 ? coldSnapAhead() : null;
+  $('hForecast').textContent = S.day>=91 ? '大嵐'
+    : '明日 '+tempOf(S.day+1)+'℃' + (snap ? ' ／ '+snap.day+'日目に寒波 '+snap.temp+'℃' : '');
+  $('hForecast').style.color = snap ? '#ffb3b3' : '#a9bdd6';
   $('thermoFill').style.height = clamp(((-t)-15)/70*100,0,100)+'%';
   $('hCoal').textContent = Math.floor(S.res.coal);
   $('hWood').textContent = Math.floor(S.res.wood);
