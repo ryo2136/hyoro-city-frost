@@ -212,19 +212,19 @@ const SPECIAL = { // "ring-sector" -> 種別（マス数 9/15/21/27 に合わせ
   '3-6':'forest','3-16':'forest','3-25':'forest',
 };
 const BUILDINGS = {
-  tent: { name:'住居', size:0.98,   img:'tent.webp', glb:null, cost:{wood:10},          workers:0,  cap:10,
+  tent: { name:'住居', size:0.98,   img:'tent.webp', glb:'tent.glb', cost:{wood:10},          workers:0,  cap:10,
           desc:'10人が住める。暖かい内側に建てるのが基本。' },
-  coal: { name:'炭鉱', size:1.0,   img:'coal.webp', glb:null, cost:{wood:20,steel:5},  workers:10, prod:{coal:26},
+  coal: { name:'炭鉱', size:1.0,   img:'coal.webp', glb:'coal.glb', cost:{wood:20,steel:5},  workers:10, prod:{coal:26},
           only:'coal', desc:'炭層のマス限定。石炭を掘る。' },
-  wood: { name:'製材所', size:1.0, img:'wood.webp', glb:null, cost:{wood:10},          workers:8,  prod:{wood:18},
+  wood: { name:'製材所', size:1.0, img:'wood.webp', glb:'wood.glb', cost:{wood:10},          workers:8,  prod:{wood:18},
           only:'forest', desc:'凍結林のマス限定。伐り尽くすと林は消える。' },
-  food: { name:'狩猟小屋', size:0.92, img:'food.webp', glb:null, cost:{wood:15},        workers:6,  prod:{food:16},
+  food: { name:'狩猟小屋', size:0.92, img:'food.webp', glb:'food.glb', cost:{wood:15},        workers:6,  prod:{food:16},
           desc:'雪原で食料を獲る。' },
   steel:{ name:'鉄鉱山', size:1.0, img:'coal.webp', glb:null, cost:{wood:20,steel:5},  workers:10, prod:{steel:7},
           minRing:2, desc:'外側のマス（3層目以降）に建設。鉄を掘る。' },
-  med:  { name:'医療所', size:0.95, img:'med.webp',  glb:null, cost:{wood:15,steel:5},  workers:5,  heal:6,
+  med:  { name:'医療所', size:0.95, img:'med.webp',  glb:'med.glb', cost:{wood:15,steel:5},  workers:5,  heal:6,
           desc:'病人を治療する。暖かい場所でないと働けない。' },
-  hub:  { name:'蒸気ハブ', size:1.0, img:'hub.webp', glb:null, cost:{wood:10,steel:5,core:1}, workers:0, hub:true,
+  hub:  { name:'蒸気ハブ', size:1.0, img:'hub.webp', glb:'hub.glb', cost:{wood:10,steel:5,core:1}, workers:0, hub:true,
           desc:'周囲を暖める。蒸気コア1個が必要。石炭を少し消費。' },
 };
 const CATEGORIES = [
