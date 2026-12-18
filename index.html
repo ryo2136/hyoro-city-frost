@@ -95,7 +95,7 @@
   #thermoLegend{position:fixed;left:6px;bottom:92px;z-index:11;padding:7px 12px;font-size:12px;display:none}
   #thermoLegend .sw{display:inline-block;width:14px;height:10px;border-radius:3px;vertical-align:-1px;margin:0 3px 0 8px;border:1px solid rgba(255,255,255,.35)}
   #thermoLegend .sw:first-child{margin-left:0}
-  #dayProg{background:linear-gradient(90deg,#a86a28,#ffd35c)}
+  #dayProg{background:linear-gradient(90deg,#a86a28,#ffd35c);transition:none}
   @media (max-width:700px){
     #sheet{left:6px;right:6px;top:auto;bottom:118px;width:auto;transform:translateY(calc(100% + 130px))}
     #sheet.open{transform:none}
@@ -129,6 +129,18 @@
   #title p{color:#b9cbe2;line-height:1.8;font-size:14px;max-width:480px}
   #title button{font-size:18px;padding:13px 42px;margin-top:14px;background:linear-gradient(180deg,#a86a28,#6e4214);border-color:#ffcf87}
   #title .sub{font-size:13px;padding:9px 22px}
+  #frost{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;transition:opacity 1.2s;
+    background:
+      radial-gradient(ellipse at 0% 0%, rgba(200,230,255,.95), rgba(200,230,255,0) 42%),
+      radial-gradient(ellipse at 100% 0%, rgba(200,230,255,.95), rgba(200,230,255,0) 42%),
+      radial-gradient(ellipse at 0% 100%, rgba(200,230,255,.95), rgba(200,230,255,0) 42%),
+      radial-gradient(ellipse at 100% 100%, rgba(200,230,255,.95), rgba(200,230,255,0) 42%),
+      radial-gradient(ellipse at 50% 50%, rgba(200,230,255,0) 55%, rgba(170,215,255,.55) 100%);}
+  #frost::after{content:'';position:absolute;inset:0;
+    background:repeating-linear-gradient(115deg, rgba(255,255,255,.14) 0 2px, rgba(255,255,255,0) 2px 9px),
+               repeating-linear-gradient(-35deg, rgba(255,255,255,.10) 0 2px, rgba(255,255,255,0) 2px 13px);
+    -webkit-mask-image:radial-gradient(ellipse at 50% 50%, transparent 52%, black 100%);
+    mask-image:radial-gradient(ellipse at 50% 50%, transparent 52%, black 100%);}
 </style>
 <script type="importmap">
 {"imports":{
@@ -165,6 +177,7 @@
     <span class="meter" id="pressureWrap" style="display:none">圧力 <span class="bar"><i id="pressureBar" style="background:#ff5a3a"></i></span><b id="hPressure">0%</b></span>
   </div>
 </div>
+<div id="frost"></div>
 <div id="warn" class="panel"></div>
 <div id="thermoLegend" class="panel"><span class="sw" style="background:#ffd23f"></span>暖かい<span class="sw" style="background:#7fd4ff"></span>肌寒い（効率半分）<span class="sw" style="background:#2a6bff"></span>とても寒い（停止）<span class="sw" style="background:#8a3ffc"></span>凍結（停止）／住居は断熱+1</div>
 <div id="toast" class="panel"></div>
@@ -912,7 +925,7 @@ function assignedWorkers(){
   return n;
 }
 function workerPool(){
-  let pool = S.pop - S.sick - (S.explore ? 5 : 0);
+  let pool = S.pop - S.sick - (S.explore ? 5 : 0) - (S.repairWorkers||0);
   if (hasLaw('child')) pool += Math.floor(S.pop*0.15);
   return Math.max(0, pool);
 }
@@ -1173,6 +1186,8 @@ const RESEARCH = [
     desc:'火力3が使えるようになる', apply:()=>{ S.genLevelMax=3; } },
   { id:'insul', name:'住居の断熱', cost:{wood:60,steel:10}, days:3,
     desc:'住居の断熱が+2レベルになる', apply:()=>{ S.tentInsul=2; } },
+  { id:'vent', name:'圧力解放弁', cost:{wood:30,steel:20}, days:2,
+    desc:'過負荷を切った時、圧力が速く下がる', apply:()=>{ S.ventRate=28; } },
 ];
 function showResearchSheet(){
   if (!S.research) S.research = {};
@@ -1239,6 +1254,10 @@ function showGenSheet(){
     '<div>火力 Lv' + S.genLevel + ' ／ 範囲 Lv' + S.genRange + '（' + (S.genRange+1) + '層目まで） ／ 石炭消費 約' + Math.round(coalUse) + '/日' +
     (stockDays!==null ? ' ／ 稼働 '+stockDays+'（産出 +'+Math.round(coalProd)+'/日込み）' : '') +
     (S.overdrive ? ' ／ <b style="color:#ffb3b3">過負荷中</b>' : '') + '</div>' +
+    (S.genDamaged>0 ? '<div class="stat"><span>修理人員</span><b>'+(S.repairWorkers||0)+'人（余り労働者 '+freeWorkers()+'人）</b></div>' +
+      '<div class="row"><button id="repMinus">-</button><button id="repPlus">+</button>' +
+      '<button id="repZero">0人</button><button id="repTen">10人</button></div>' +
+      '<p style="color:#a9bdd6;font-size:13px">人を割り当てるほど早く直る。10人で約2倍の速さ。</p>' : '') +
     '<div class="stat"><span>圧力</span><b><span class="bar" style="display:inline-block;width:140px;vertical-align:middle"><i style="display:block;height:100%;background:#ff5a3a;width:'+clamp(S.pressure,0,100)+'%"></i></span> '+Math.round(S.pressure)+'%</b></div>' +
     '<div style="color:#a9bdd6;font-size:13px;margin:4px 0">建物の温度＝外気温＋暖房レベル×10℃。火力がそのままレベルになり、範囲の外は暖房なし。住居は断熱+1。範囲を広げると石炭が増える。過負荷は全域+1だが石炭1.8倍、圧力が限界を超えると爆発する。外気温 '+temp+'℃。</div>' +
     rows +
@@ -1249,9 +1268,18 @@ function showGenSheet(){
     [1,2,3,4].map(l=>'<button data-range="'+l+'" class="'+(S.genRange===l?'on':'')+'"'+(l>(S.genRangeMax||1)?' disabled':'')+'>範囲'+l+'（'+(l+1)+'層まで）'+(l>(S.genRangeMax||1)?' 要研究':'')+'</button>').join('') +
     '</div>');
   $('sheet').querySelectorAll('[data-gen]').forEach(b=>b.onclick=()=>{
+    if (S.genDamaged>0 && +b.dataset.gen>1){ toast('大炉は修理中（あと約'+Math.ceil(S.genDamaged/(1+(S.repairWorkers||0)*0.1))+'日）'); return; }
     S.genLevel = +b.dataset.gen; showGenSheet(); updateHUD(); save();
   });
   $('btnOver').onclick = ()=>{ S.overdrive = !S.overdrive; showGenSheet(); updateHUD(); save(); };
+  const setRepair = n=>{
+    n = clamp(n, 0, (S.repairWorkers||0) + freeWorkers());
+    S.repairWorkers = n; showGenSheet(); updateHUD(); save();
+  };
+  if ($('repMinus')) $('repMinus').onclick = ()=>setRepair((S.repairWorkers||0)-1);
+  if ($('repPlus')) $('repPlus').onclick = ()=>setRepair((S.repairWorkers||0)+1);
+  if ($('repZero')) $('repZero').onclick = ()=>setRepair(0);
+  if ($('repTen')) $('repTen').onclick = ()=>setRepair(10);
   $('sheet').querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{
     S.genRange = +b.dataset.range; showGenSheet(); updateHUD(); save();
   });
@@ -1844,10 +1872,13 @@ function dailyTick(){
       const dead = 3+Math.floor(Math.random()*5);
       S.pop = Math.max(0, S.pop-dead); S.dead += dead;
       S.hope = clamp(S.hope-12,0,100); S.dis = clamp(S.dis+10,0,100);
-      showModal('大炉の爆発', '<p>悲鳴のような蒸気の音のあと、大炉が爆発した。'+dead+'人が死んだ。火は消えていない。だが人々は知ってしまった。この炉は、街を守るものであると同時に、街を殺しうるものだということを。</p>',
+      // 大炉は壊れて、修理するまで火力が1に落ちる
+      S.genDamaged = 5;
+      S.genLevel = Math.min(S.genLevel, 1);
+      showModal('大炉の爆発', '<p>悲鳴のような蒸気の音のあと、大炉が爆発した。'+dead+'人が死んだ。炉の外壁が裂け、火力は1までしか出せなくなった。修理に5日かかる。その間、街は寒さに晒される。</p>',
         [{ label:'……', fn:null }]);
     }
-  } else S.pressure = Math.max(0, S.pressure-8);
+  } else S.pressure = Math.max(0, S.pressure-(S.ventRate||14));
 
   // 蒸気ハブの石炭
   for (const id in S.buildings)
@@ -1978,7 +2009,12 @@ function dailyTick(){
   if (hasLaw('soup')) dDis += 0.8;
   if (hasLaw('faith')) dHope += 1.1;
   if (hasLaw('extra')){ dHope += 1.0; dDis -= 1.0; }
-  if (!homeless && !hungry && coldRatio<0.1){ dHope += 0.8; dDis -= 1.2; }
+  if (!homeless && !hungry && coldRatio<0.1){ dHope += 0.25; dDis -= 0.4; }
+  // 寒さそのものが、人々の心を削る
+  if (temp <= -50){ dHope -= 0.7; dDis += 0.7; }
+  else if (temp <= -40){ dHope -= 0.4; dDis += 0.4; }
+  // 肌寒い住居が多いと、じわじわ不満が溜まる
+  if (chillyRatio > 0.3){ dHope -= 0.5; dDis += 0.6; }
   if (hasLaw('order') && dDis>0) dDis *= 0.5;
   if (storm){ dHope -= 1.2; dDis += 1.0; }
   S.hope = clamp(S.hope+dHope,0,100);
@@ -1990,6 +2026,14 @@ function dailyTick(){
   maybePromise();
   maybeRefugees();
   checkColdSnapWarning();
+  if (S.genDamaged>0){
+    // 人を割り当てるほど早く直る（10人で約2倍）
+    S.genDamaged -= 1 + (S.repairWorkers||0)*0.1;
+    if (S.genDamaged<=0){
+      S.genDamaged = 0; S.repairWorkers = 0;
+      toast('大炉の修理が終わった');
+    }
+  }
   checkStoryEvents();
   checkResearch();
   // 法令が署名できるようになったら知らせる
@@ -2141,10 +2185,12 @@ function updateHUD(){
   $('hDay').textContent = Math.min(S.day,100)+'日目';
   const t = tempOf(S.day);
   $('hTemp').textContent = t+'℃';
+  // 寒いほど画面の端に氷が張る
+  $('frost').style.opacity = clamp((-t-20)/60, 0, 1) * 0.85;
   $('hTemp').className = 'temp' + (S.day>=91 ? ' storm' : '');
   const snap = S.day<91 ? coldSnapAhead() : null;
   $('hForecast').textContent = S.day>=91 ? '⚠ 大嵐 -80℃'
-    : '明日 '+tempOf(S.day+1)+'℃' + (snap ? ' ／ ⚠ '+snap.day+'日目に寒波 '+snap.temp+'℃' : '');
+    : '明日 '+tempOf(S.day+1)+'℃' + (snap && snap.day>S.day+1 ? ' ／ ⚠ '+snap.day+'日目に寒波 '+snap.temp+'℃' : '');
   $('hForecast').style.color = snap ? '#ff8a7a' : '#a9bdd6';
   $('hForecast').style.fontWeight = snap ? '800' : '400';
   $('thermoFill').style.height = clamp(((-t)-15)/70*100,0,100)+'%';
@@ -2176,6 +2222,7 @@ function updateHUD(){
   if (S.hope < 25) warns.push('希望が危険');
   if (S.dis > 75) warns.push('不満が危険');
   if (S.overdrive && S.pressure > 70) warns.push('大炉の圧力が危険');
+  if (S.genDamaged>0) warns.push('⚠ 大炉が修理中（あと約'+Math.ceil(S.genDamaged/(1+(S.repairWorkers||0)*0.1))+'日、火力1まで）');
   // 病人がいるのに医療所が働いていない
   if (S.sick >= 1){
     const conn2 = connectedRoads();
