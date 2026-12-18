@@ -214,23 +214,23 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const SAVE_KEY = 'hyoro-frost-3d-v1';
 const DAY_SEC = 90; // 1倍速で1日=約90秒。速度は1/2/4倍（4倍で約23秒/日）
 /* 原作同様、層ごとにマス数を増やして1マスの実寸をほぼ均一にする。
-   奥行きは全層6.0、幅（中心半径での弦長）は約5.0〜5.6で、
-   内側と外側で建物の実寸が大きく変わらない。 */
+   奥行きは全層15、幅（中心半径での弦長）は約12〜14で、
+   建物がマスいっぱいに大きく見える。 */
 const RINGS = [
-  { r0: 5.0,  r1: 11.0, n: 10 },
-  { r0: 11.0, r1: 17.0, n: 17 },
-  { r0: 17.0, r1: 23.0, n: 24 },
-  { r0: 23.0, r1: 29.0, n: 31 },
-  { r0: 29.0, r1: 35.0, n: 38 },
-  { r0: 35.0, r1: 41.0, n: 45 },
-  { r0: 41.0, r1: 47.0, n: 52 },
+  { r0: 9.0,   r1: 24.0,  n: 7 },
+  { r0: 24.0,  r1: 39.0,  n: 13 },
+  { r0: 39.0,  r1: 54.0,  n: 19 },
+  { r0: 54.0,  r1: 69.0,  n: 25 },
+  { r0: 69.0,  r1: 84.0,  n: 31 },
+  { r0: 84.0,  r1: 99.0,  n: 37 },
+  { r0: 99.0,  r1: 114.0, n: 43 },
 ];
-const SPECIAL = { // "ring-sector" -> 種別（マス数 10/17/24/31/38/45/52 に合わせた配置）
-  '4-4':'coal','4-16':'coal','4-28':'coal','3-10':'coal','2-20':'coal',
-  '5-8':'coal','5-30':'coal','6-14':'coal','6-40':'coal',
-  '2-3':'forest','2-12':'forest','2-21':'forest',
-  '3-6':'forest','3-20':'forest','4-10':'forest','4-33':'forest',
-  '5-18':'forest','5-40':'forest','6-6':'forest','6-26':'forest','6-48':'forest',
+const SPECIAL = { // "ring-sector" -> 種別（マス数 7/13/19/25/31/37/43 に合わせた配置）
+  '4-3':'coal','4-13':'coal','4-23':'coal','3-8':'coal','2-16':'coal',
+  '5-6':'coal','5-24':'coal','6-11':'coal','6-32':'coal',
+  '2-2':'forest','2-9':'forest','2-17':'forest',
+  '3-4':'forest','3-16':'forest','4-7':'forest','4-27':'forest',
+  '5-14':'forest','5-33':'forest','6-4':'forest','6-21':'forest','6-39':'forest',
 };
 const BUILDINGS = {
   tent: { name:'住居', size:0.98,   img:'tent.webp', glb:'tent.glb', cost:{wood:10},          workers:0,  cap:10,
@@ -319,7 +319,7 @@ container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x16233c);
-scene.fog = new THREE.Fog(0x16233c, 46, 112);
+scene.fog = new THREE.Fog(0x16233c, 200, 640);
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 300);
 camera.position.set(0, 35, 40);
@@ -329,7 +329,7 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.46;
 controls.minDistance = 8;
-controls.maxDistance = 200;
+controls.maxDistance = 500;
 controls.target.set(0, 0, 0);
 // 1本指:回転 / 2本指:ピンチズーム+ドラッグ移動（OrbitControls標準）
 
@@ -339,8 +339,8 @@ const sun = new THREE.DirectionalLight(0xffe0b8, 2.3);
 sun.position.set(18, 30, 10);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left=-75; sun.shadow.camera.right=75;
-sun.shadow.camera.top=75; sun.shadow.camera.bottom=-75;
+sun.shadow.camera.left=-180; sun.shadow.camera.right=180;
+sun.shadow.camera.top=180; sun.shadow.camera.bottom=-180;
 scene.add(sun);
 const fireLight = new THREE.PointLight(0xff8c3a, 110, 55, 1.8);
 fireLight.position.set(0, 6.5, 0);
@@ -552,21 +552,38 @@ const trunkMat = new THREE.MeshStandardMaterial({ color:0x8a7a68, roughness:1 })
 const coalMat = new THREE.MeshStandardMaterial({ color:0x2e2e3a, roughness:0.5, metalness:0.3, emissive:0x0a0d16 });
 function scatterProps(cell){
   const g = new THREE.Group();
-  const n = cell.special==='forest' ? 9 : 7;
+  const n = cell.special==='forest' ? 14 : 7;
   for (let i=0;i<n;i++){
     const a = cell.a0 + (cell.a1-cell.a0)*(0.15+0.7*Math.random());
     const r = RINGS[cell.ring].r0 + (RINGS[cell.ring].r1-RINGS[cell.ring].r0)*(0.18+0.64*Math.random());
     const x = r*Math.cos(a), z = r*Math.sin(a);
     if (cell.special==='forest'){
-      const h = 1.6+Math.random()*1.2;
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,0.35,6), trunkMat);
-      trunk.position.set(x,0.17,z);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.48,h,8), treeMat);
-      cone.position.set(x,0.3+h/2,z); cone.castShadow = true;
-      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(0.28,h*0.45,8),
+      // 葉のない丸太が横倒しになっている。枝が少しだけ残る。
+      const len = 1.8+Math.random()*1.4;
+      const log = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.17,len,7), trunkMat);
+      trunk.rotation.z = Math.PI/2;
+      trunk.castShadow = true;
+      log.add(trunk);
+      const branches = 2+Math.floor(Math.random()*3);
+      for (let b=0;b<branches;b++){
+        const bl = 0.35+Math.random()*0.4;
+        const br = new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.045,bl,5), trunkMat);
+        const t = (Math.random()-0.5)*len*0.8;
+        br.position.set(t, bl*0.32, (Math.random()-0.5)*0.2);
+        br.rotation.set((Math.random()-0.5)*1.2, 0, (Math.random()-0.5)*1.4);
+        log.add(br);
+      }
+      // 雪がうっすら積もる
+      const snow = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,len*0.92,7,1,false,0,Math.PI),
         new THREE.MeshStandardMaterial({color:0xe8f0f8,roughness:1}));
-      snowCap.position.set(x,0.3+h*0.78,z);
-      g.add(trunk, cone, snowCap);
+      snow.rotation.z = Math.PI/2;
+      snow.rotation.y = Math.PI/2;
+      snow.position.y = 0.03;
+      log.add(snow);
+      log.position.set(x, 0.16, z);
+      log.rotation.y = Math.random()*Math.PI*2;
+      g.add(log);
     } else {
       const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42+Math.random()*0.42), coalMat);
       rock.position.set(x,0.2,z);
