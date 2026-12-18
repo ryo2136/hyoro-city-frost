@@ -223,7 +223,7 @@ const BUILDINGS = {
   food: { name:'狩猟小屋', size:0.92, img:'food.webp', glb:'food.glb', cost:{wood:15},        workers:6,  prod:{food:16},
           desc:'雪原で食料を獲る。' },
   steel:{ name:'鉄鉱山', size:1.0, img:'coal.webp', glb:null, cost:{wood:20,steel:5},  workers:10, prod:{steel:7},
-          minRing:2, desc:'外側のマス（3層目以降）に建設。鉄を掘る。' },
+          minRing:2, desc:'外側のマス（3層目以降）に建設。鉄は建物の補強（断熱+1）と建設に使う。' },
   med:  { name:'医療所', size:1.0, img:'med.webp',  glb:'med.glb', cost:{wood:15,steel:5},  workers:5,  heal:6,
           desc:'病人を治療する。暖かい場所でないと働けない。' },
   hub:  { name:'蒸気ハブ', size:1.0, img:'hub.webp', glb:'hub.glb', cost:{wood:10,steel:5,core:1}, workers:0, hub:true,
@@ -283,7 +283,7 @@ function newState(){
     genLevel:1, genRange:1, overdrive:false, pressure:0,
     buildings:{}, roads:[], forest:{},
     laws:[], lastLawDay:-99, explore:null, exploreIdx:0,
-    promise:null, appeal:null, lastPromiseDay:-99,
+    promise:null, appeal:null, lastPromiseDay:-99, lastRefugeeDay:-99,
     dissentDone:{}, dead:0,
   };
 }
@@ -874,8 +874,8 @@ function heatLevel(cell, conn){
     const hc = cellById[id];
     if (!isConnected(hc, conn)) continue;
     const d = Math.hypot(cell.x-hc.x, cell.z-hc.z);
-    if (d < 5.4) lv = Math.max(lv, Math.max(1,S.genLevel));
-    else if (d < 8.0) lv = Math.max(lv, Math.max(1,S.genLevel)-1);
+    if (d < 7.8) lv = Math.max(lv, Math.max(1,S.genLevel));
+    else if (d < 11.5) lv = Math.max(lv, Math.max(1,S.genLevel)-1);
   }
   return lv;
 }
@@ -883,7 +883,8 @@ function coalUsePerDay(){
   return S.genLevel===0 ? 0 : [0,18,30,45][S.genLevel] * (0.6+0.4*S.genRange) * (S.overdrive?1.8:1);
 }
 function buildingTemp(cell, conn, type){
-  const insul = type==='tent' ? 1 : 0;
+  const b = S.buildings[cell.id];
+  const insul = (type==='tent' ? 1 : 0) + (b && b.reinforced ? 1 : 0);
   return tempOf(S.day) + (heatLevel(cell,conn)+insul)*10;
 }
 function warmth(cell, conn){
@@ -1215,6 +1216,9 @@ function showBuildingSheet(cell){
         ({coal:'石炭',wood:'木材',food:'食料',steel:'鉄'}[k])+' +'+(v*(b.workers/def.workers)*(w===1?0.5:w===0?0:1)).toFixed(1)+'/日').join('、') + '</b></div>' : '') +
       '<div class="row"><button id="wMinus">−</button><button id="wPlus">＋</button>' +
       '<button id="wZero">0人</button><button id="wHalf">半分</button><button id="wFull">満員</button></div>' : '') +
+    (b.type!=='tent' && !b.reinforced
+      ? '<div class="row"><button id="bReinforce">鉄10で補強する（断熱+1レベル）</button></div>'
+      : (b.reinforced ? '<div class="stat"><span>補強済み</span><b>断熱+1レベル</b></div>' : '')) +
     '<div class="row"><button id="bDemo">解体（木材半分返却）</button></div>');
   if (def.workers){
     const setW = n=>{ // クイック一括配置（空き人員の範囲で）
@@ -1228,6 +1232,13 @@ function showBuildingSheet(cell){
     $('wHalf').onclick  = ()=>setW(Math.ceil(def.workers/2));
     $('wFull').onclick  = ()=>setW(def.workers);
   }
+  const br = $('bReinforce');
+  if (br) br.onclick = ()=>{
+    if (S.res.steel < 10){ toast('鉄が足りない（10必要）'); return; }
+    S.res.steel -= 10; b.reinforced = true;
+    toast(def.name+'を補強した。断熱+1レベル');
+    showBuildingSheet(cell); updateHUD(); save();
+  };
   $('bDemo').onclick = ()=>{ demolish(cell); hideSheet(); };
 }
 function showCellSheet(cell){
@@ -1459,7 +1470,7 @@ function exploreReturn(){
   const r = Math.random();
   let msg;
   if (r < 0.22){ S.res.core += 1; S.res.steel += 15; msg = '雪に埋もれた機械の残骸から、蒸気コア1個と鉄15を掘り出した。コアはまだ温かかった。'; }
-  else if (r < 0.45){ const n = 8+Math.floor(Math.random()*10); S.pop += n; msg = '凍えた生存者'+n+'人を連れて帰った。彼らは炉の火を見て泣いた。住む場所と食料が要る。'; }
+  else if (r < 0.45){ const n = 12+Math.floor(Math.random()*12); S.pop += n; msg = '凍えた生存者'+n+'人を連れて帰った。彼らは炉の火を見て泣いた。住む場所と食料が要る。'; }
   else if (r < 0.7){ S.res.food += 60; S.res.wood += 40; msg = '放棄された備蓄から食料60と木材40を持ち帰った。持ち主の姿は、どこにもなかった。'; }
   else if (r < 0.9){ S.res.coal += 90; msg = '石炭90を持ち帰った。今夜も炉は燃え続ける。'; }
   else { S.pop = Math.max(0,S.pop-3); msg = '吹雪に巻かれ、3人が戻らなかった。残りの者は何も持ち帰れなかった。'; }
@@ -1573,6 +1584,26 @@ function checkPromise(){
     S.hope = clamp(S.hope-14,0,100); S.dis = clamp(S.dis+10,0,100);
     showModal('約束を破った', '<p>'+def.fail+'</p>', [{ label:'……', fn:null }]);
   }
+}
+/* 難民の到着。炉の火は、雪原の向こうからも見える。
+   受け入れれば労働力が増えるが、住居と食料が要る。追い返せば希望が下がる。 */
+function maybeRefugees(){
+  if (S.day < 8 || S.day >= 91) return;
+  if (S.day - (S.lastRefugeeDay||-99) < 7) return;
+  if (Math.random() > 0.35) return;
+  S.lastRefugeeDay = S.day;
+  const n = 6 + Math.floor(Math.random()*10);
+  showModal('難民の到着',
+    '<p>雪原の向こうから、'+n+'人の列が近づいてきた。炉の煙を見て歩いてきたという。凍えた顔が、街の入口で答えを待っている。</p>' +
+    '<p style="color:#a9bdd6;font-size:13px">住居 '+housingCap()+'/'+S.pop+'人 ／ 食料 '+Math.floor(S.res.food)+'</p>',
+    [
+      { label:'受け入れる', sub:'人口+'+n+'、希望+5', fn:()=>{
+          S.pop += n; S.hope = clamp(S.hope+5,0,100); updateHUD(); save();
+        } },
+      { label:'追い返す', sub:'希望-8、不満+5', fn:()=>{
+          S.hope = clamp(S.hope-8,0,100); S.dis = clamp(S.dis+5,0,100); updateHUD(); save();
+        } },
+    ]);
 }
 function dissentEvent(){
   showModal('離反派の動き',
@@ -1739,6 +1770,7 @@ function dailyTick(){
   checkPromise();
   checkAppeal();
   maybePromise();
+  maybeRefugees();
 
   // 探索
   if (S.explore){
