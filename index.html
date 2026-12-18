@@ -162,10 +162,11 @@
     <button id="speedBtn" class="hudbtn">速度 1倍</button>
     <button id="thermoBtn" class="hudbtn">🌡 温度</button>
     <span class="meter">1日 <span class="bar"><i id="dayProg"></i></span></span>
+    <span class="meter" id="pressureWrap" style="display:none">圧力 <span class="bar"><i id="pressureBar" style="background:#ff5a3a"></i></span><b id="hPressure">0%</b></span>
   </div>
 </div>
 <div id="warn" class="panel"></div>
-<div id="thermoLegend" class="panel"><span class="sw" style="background:#ff5a2a"></span>暖かい<span class="sw" style="background:#ffc46b"></span>肌寒い（効率半分）<span class="sw" style="background:#2a6bff"></span>凍結（停止）</div>
+<div id="thermoLegend" class="panel"><span class="sw" style="background:#ffd23f"></span>暖かい<span class="sw" style="background:#7fd4ff"></span>肌寒い（効率半分）<span class="sw" style="background:#2a6bff"></span>とても寒い（停止）<span class="sw" style="background:#8a3ffc"></span>凍結（停止）／住居は断熱+1</div>
 <div id="toast" class="panel"></div>
 
 <div id="sheet" class="panel"></div>
@@ -198,36 +199,41 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /* ================= 定数・定義 ================= */
 const SAVE_KEY = 'hyoro-frost-3d-v1';
-const DAY_SEC = 180; // 1倍速で1日=約3分。速度は1/3/8倍（8倍で約23秒/日）
+const DAY_SEC = 90; // 1倍速で1日=約90秒。速度は1/2/4倍（4倍で約23秒/日）
 /* 原作同様、層ごとにマス数を増やして1マスの実寸をほぼ均一にする。
-   奥行きは全層5.2、幅（中心半径での弦長）は約4.9〜5.3で、
+   奥行きは全層6.0、幅（中心半径での弦長）は約5.0〜5.6で、
    内側と外側で建物の実寸が大きく変わらない。 */
 const RINGS = [
-  { r0: 4.6,  r1: 9.8,  n: 9  },
-  { r0: 9.8,  r1: 15.0, n: 15 },
-  { r0: 15.0, r1: 20.2, n: 21 },
-  { r0: 20.2, r1: 25.4, n: 27 },
+  { r0: 5.0,  r1: 11.0, n: 10 },
+  { r0: 11.0, r1: 17.0, n: 17 },
+  { r0: 17.0, r1: 23.0, n: 24 },
+  { r0: 23.0, r1: 29.0, n: 31 },
+  { r0: 29.0, r1: 35.0, n: 38 },
+  { r0: 35.0, r1: 41.0, n: 45 },
+  { r0: 41.0, r1: 47.0, n: 52 },
 ];
-const SPECIAL = { // "ring-sector" -> 種別（マス数 9/15/21/27 に合わせた配置）
-  '3-3':'coal','3-12':'coal','3-21':'coal','2-8':'coal',
-  '2-2':'forest','2-11':'forest','2-17':'forest',
-  '3-6':'forest','3-16':'forest','3-25':'forest',
+const SPECIAL = { // "ring-sector" -> 種別（マス数 10/17/24/31/38/45/52 に合わせた配置）
+  '4-4':'coal','4-16':'coal','4-28':'coal','3-10':'coal','2-20':'coal',
+  '5-8':'coal','5-30':'coal','6-14':'coal','6-40':'coal',
+  '2-3':'forest','2-12':'forest','2-21':'forest',
+  '3-6':'forest','3-20':'forest','4-10':'forest','4-33':'forest',
+  '5-18':'forest','5-40':'forest','6-6':'forest','6-26':'forest','6-48':'forest',
 };
 const BUILDINGS = {
   tent: { name:'住居', size:0.98,   img:'tent.webp', glb:'tent.glb', cost:{wood:10},          workers:0,  cap:10,
           desc:'10人が住める。暖かい内側に建てるのが基本。' },
-  coal: { name:'炭鉱', size:1.0,   img:'coal.webp', glb:'coal.glb', cost:{wood:20,steel:5},  workers:10, prod:{coal:26},
+  coal: { name:'炭鉱', size:1.0,   img:'coal.webp', glb:'coal.glb', cost:{wood:20,steel:5},  workers:10, prod:{coal:16},
           only:'coal', desc:'炭層のマス限定。石炭を掘る。' },
-  wood: { name:'製材所', size:1.0, img:'wood.webp', glb:'wood.glb', cost:{wood:10},          workers:8,  prod:{wood:18},
+  wood: { name:'製材所', size:1.0, img:'wood.webp', glb:'wood.glb', cost:{wood:10},          workers:8,  prod:{wood:12},
           only:'forest', desc:'凍結林のマス限定。伐り尽くすと林は消える。' },
-  food: { name:'狩猟小屋', size:0.92, img:'food.webp', glb:'food.glb', cost:{wood:15},        workers:6,  prod:{food:16},
+  food: { name:'狩猟小屋', size:0.92, img:'food.webp', glb:'food.glb', cost:{wood:15},        workers:6,  prod:{food:11},
           desc:'雪原で食料を獲る。' },
   steel:{ name:'鉄鉱山', size:1.0, img:'coal.webp', glb:null, cost:{wood:20,steel:5},  workers:10, prod:{steel:7},
           minRing:2, desc:'外側のマス（3層目以降）に建設。鉄は建物の補強（断熱+1）と建設に使う。' },
   med:  { name:'医療所', size:1.0, img:'med.webp',  glb:'med.glb', cost:{wood:15,steel:5},  workers:5,  heal:6,
           desc:'病人を治療する。暖かい場所でないと働けない。' },
   hub:  { name:'蒸気ハブ', size:1.0, img:'hub.webp', glb:'hub.glb', cost:{wood:10,steel:5,core:1}, workers:0, hub:true,
-          desc:'周囲を暖める。蒸気コア1個が必要。石炭を少し消費。' },
+          desc:'周囲を暖房レベル3で暖める（大炉の範囲外でも効く）。蒸気コア1個、石炭4/日。' },
 };
 const CATEGORIES = [
   { id:'build', name:'建設', icon:'建', types:['tent','coal','wood','food','steel','med','hub'] },
@@ -280,7 +286,7 @@ function newState(){
     res:{ coal:200, wood:160, food:120, steel:30, core:1 },
     piles:{ wood:400, coal:300, steel:120 }, // 周囲の資源の山（手で集められる）
     pop:80, sick:0, hope:55, dis:20,
-    genLevel:1, genRange:1, overdrive:false, pressure:0,
+    genLevel:1, genRange:1, genRangeMax:1, genLevelMax:2, tentInsul:1, overdrive:false, pressure:0,
     buildings:{}, roads:[], forest:{},
     laws:[], lastLawDay:-99, explore:null, exploreIdx:0,
     promise:null, appeal:null, lastPromiseDay:-99, lastRefugeeDay:-99,
@@ -310,7 +316,7 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.46;
 controls.minDistance = 8;
-controls.maxDistance = 110;
+controls.maxDistance = 200;
 controls.target.set(0, 0, 0);
 // 1本指:回転 / 2本指:ピンチズーム+ドラッグ移動（OrbitControls標準）
 
@@ -320,8 +326,8 @@ const sun = new THREE.DirectionalLight(0xffe0b8, 2.3);
 sun.position.set(18, 30, 10);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left=-40; sun.shadow.camera.right=40;
-sun.shadow.camera.top=40; sun.shadow.camera.bottom=-40;
+sun.shadow.camera.left=-75; sun.shadow.camera.right=75;
+sun.shadow.camera.top=75; sun.shadow.camera.bottom=-75;
 scene.add(sun);
 const fireLight = new THREE.PointLight(0xff8c3a, 110, 55, 1.8);
 fireLight.position.set(0, 6.5, 0);
@@ -414,11 +420,11 @@ RINGS.forEach((ring, ri) => {
       new THREE.LineBasicMaterial({ color:0x9fd0ff, transparent:true, opacity:0.5 }));
     gridGroup.add(line);
 
-    // 特殊マスの色付け（常時表示。凍結林=緑、炭層=青灰色で一目で分かるように）
+    // 特殊マスの色付け（常時表示。凍結林=薄青、炭層=青灰色で一目で分かるように）
     if (cell.special){
       const tint = new THREE.Mesh(
         wedgeGeometry(ring.r0+0.08, ring.r1-0.08, a0+0.015, a1-0.015, 0.035),
-        new THREE.MeshBasicMaterial({ color: cell.special==='coal'?0x46587a:0x2f9e5f,
+        new THREE.MeshBasicMaterial({ color: cell.special==='coal'?0x46587a:0x7fa8c9,
           transparent:true, opacity:0.42, depthWrite:false, side:THREE.DoubleSide }));
       specialGroup.add(tint);
       cell.specialTint = tint;
@@ -428,7 +434,7 @@ RINGS.forEach((ring, ri) => {
       for (let i=oseg;i>=0;i--){ const a=a0+(a1-a0)*i/oseg; opt.push(new THREE.Vector3((ring.r1-0.1)*Math.cos(a),0.075,(ring.r1-0.1)*Math.sin(a))); }
       const outline = new THREE.LineLoop(
         new THREE.BufferGeometry().setFromPoints(opt),
-        new THREE.LineBasicMaterial({ color: cell.special==='coal'?0xcfe0ff:0x8fe39a, transparent:true, opacity:0.95 }));
+        new THREE.LineBasicMaterial({ color: cell.special==='coal'?0xcfe0ff:0xd7e8f8, transparent:true, opacity:0.95 }));
       specialGroup.add(outline);
       cell.specialOutline = outline;
     }
@@ -473,8 +479,8 @@ function showHighlight(cell, ok){
 /* サーモグラフィ表示: 全マスの暖かさを色で表示（建物の有無に関わらず） */
 const thermoGroup = new THREE.Group(); thermoGroup.visible = false; scene.add(thermoGroup);
 let thermoView = false;
-const THERMO_COLORS = [0x2a6bff, 0xffc46b, 0xff5a2a]; // 凍結=青 肌寒い=黄 暖かい=赤
-const THERMO_OPACITY = [0.52, 0.48, 0.55];
+const THERMO_COLORS = [0x8a3ffc, 0x2a6bff, 0x7fd4ff, 0xffd23f]; // 凍結=紫 とても寒い=青 肌寒い=水色 暖かい=黄
+const THERMO_OPACITY = [0.55, 0.52, 0.48, 0.55];
 for (const cell of cells){
   const ring = RINGS[cell.ring];
   const m = new THREE.Mesh(
@@ -505,7 +511,7 @@ function setThermoView(on){
   thermoGroup.visible = on;
   $('thermoLegend').style.display = on ? 'block' : 'none';
   $('thermoBtn').classList.toggle('on', on);
-  if (on){ refreshThermo(); toast('🌡 温度表示：赤=暖かい 黄=肌寒い 青=凍結'); }
+  if (on){ refreshThermo(); toast('🌡 温度表示：黄=暖かい 水色=肌寒い 青=とても寒い 紫=凍結'); }
 }
 
 /* 配置プレビュー（半透明ゴースト＋緑/赤ティント） */
@@ -874,8 +880,8 @@ function heatLevel(cell, conn){
     const hc = cellById[id];
     if (!isConnected(hc, conn)) continue;
     const d = Math.hypot(cell.x-hc.x, cell.z-hc.z);
-    if (d < 7.8) lv = Math.max(lv, Math.max(1,S.genLevel));
-    else if (d < 11.5) lv = Math.max(lv, Math.max(1,S.genLevel)-1);
+    if (d < 7.8) lv = Math.max(lv, 3); // ハブは火力に関係なくレベル3
+    else if (d < 11.5) lv = Math.max(lv, 2);
   }
   return lv;
 }
@@ -884,14 +890,15 @@ function coalUsePerDay(){
 }
 function buildingTemp(cell, conn, type){
   const b = S.buildings[cell.id];
-  const insul = (type==='tent' ? 1 : 0) + (b && b.reinforced ? 1 : 0);
+  const insul = (type==='tent' ? (S.tentInsul||1) : 0) + (b && b.reinforced ? 1 : 0);
   return tempOf(S.day) + (heatLevel(cell,conn)+insul)*10;
 }
 function warmth(cell, conn){
   const b = S.buildings[cell.id];
   const t = buildingTemp(cell, conn, b ? b.type : null);
-  if (t >= -10) return 2;   // 暖かい
-  if (t >= -30) return 1;   // 肌寒い（効率半分）
+  if (t >= -10) return 3;   // 暖かい
+  if (t >= -30) return 2;   // 肌寒い（効率半分）
+  if (t >= -50) return 1;   // とても寒い（停止）
   return 0;                 // 凍結（停止）
 }
 function housingCap(){
@@ -909,7 +916,7 @@ function workerPool(){
   if (hasLaw('child')) pool += Math.floor(S.pop*0.15);
   return Math.max(0, pool);
 }
-function freeWorkers(){ return Math.max(0, workerPool() - assignedWorkers()); }
+function freeWorkers(){ return Math.max(0, Math.floor(workerPool() - assignedWorkers())); }
 function canAfford(cost){
   for (const k in cost) if (S.res[k] < cost[k]) return false;
   return true;
@@ -923,7 +930,7 @@ function buildingActive(cell, conn){
   const b = S.buildings[cell.id];
   if (!b) return false;
   if (!isConnected(cell, conn)) return false;
-  if (warmth(cell, conn)===0 && b.type!=='tent') return false;
+  if (warmth(cell, conn)<=1 && b.type!=='tent') return false;
   return true;
 }
 
@@ -1021,6 +1028,7 @@ function refreshCatBar(){
   mk('炉','大炉', false, ()=>showGenSheet());
   mk('令','法令', false, ()=>showLaws(true), 'btnLaw');
   mk('探','探索隊', false, ()=>showExploreSheet());
+  mk('研','研究', false, ()=>showResearchSheet());
   mk('指','指令', false, ()=>toggleRadial(true));
 }
 function refreshBuildMenu(){
@@ -1103,7 +1111,7 @@ function togglePause(){
 }
 function cycleSpeed(){
   if (!S) return;
-  const speeds = [1,3,8];
+  const speeds = [1,2,4];
   S.speed = speeds[(speeds.indexOf(S.speed)+1) % speeds.length] || 1;
   S.paused = false;
   toast('▶ '+S.speed+'倍速（1日約'+Math.round(DAY_SEC/S.speed)+'秒）');
@@ -1125,7 +1133,7 @@ function showHelp(){
     '・<b>法令</b>は4日に1回署名できる。取り消し不可。<br>' +
     '・<b>探索隊</b>は5人を派遣し、数日後に資源や生存者、蒸気コアを持ち帰る。<br>' +
     '・91日目から大嵐（-80℃）。100日生存で勝利。人口30未満・希望0・不満100で敗北。<br>' +
-    '・<b>時間</b>：1倍速で1日約3分。上の「停止」「速度」ボタン（1/3/8倍）で調整できる。建設・道路・撤去の配置中は自動で時間が止まる。<br>' +
+    '・<b>時間</b>：1倍速で1日約90秒。上の「停止」「速度」ボタン（1/2/4倍）で調整できる。建設・道路・撤去の配置中は自動で時間が止まる。<br>' +
     '・操作：1本指で回転、ピンチでズーム、2本指ドラッグで移動。「指令」でラジアルメニュー。</p>',
     [{ label:'閉じる', fn:null }]);
 }
@@ -1154,6 +1162,58 @@ function hideSheet(){
   $('sheet').classList.remove('open');
   if (mode==='build' && buildType) showPlaceBar(buildType);
 }
+const RESEARCH = [
+  { id:'range2', name:'大炉の範囲 Lv2', cost:{wood:30,steel:10}, days:2,
+    desc:'暖房が3層目まで届く', apply:()=>{ S.genRangeMax=2; } },
+  { id:'range3', name:'大炉の範囲 Lv3', cost:{wood:50,steel:20}, days:3, need:'range2',
+    desc:'暖房が4層目まで届く', apply:()=>{ S.genRangeMax=3; } },
+  { id:'range4', name:'大炉の範囲 Lv4', cost:{wood:80,steel:35}, days:4, need:'range3',
+    desc:'暖房が5層目まで届く', apply:()=>{ S.genRangeMax=4; } },
+  { id:'power3', name:'大炉の火力 Lv3', cost:{wood:40,steel:15}, days:3,
+    desc:'火力3が使えるようになる', apply:()=>{ S.genLevelMax=3; } },
+  { id:'insul', name:'住居の断熱', cost:{wood:60,steel:10}, days:3,
+    desc:'住居の断熱が+2レベルになる', apply:()=>{ S.tentInsul=2; } },
+];
+function showResearchSheet(){
+  if (!S.research) S.research = {};
+  let html = '<h3>工房（研究）</h3><p style="color:#a9bdd6;font-size:13px">資源と日数をかけて、大炉と住居を改良する。研究中は1つだけ。</p>';
+  if (S.researching){
+    const r = RESEARCH.find(x=>x.id===S.researching.id);
+    html += '<div class="stat"><span>研究中</span><b>'+(r?r.name:'')+'（あと'+S.researching.days+'日）</b></div>';
+  }
+  for (const r of RESEARCH){
+    const done = S.research[r.id];
+    const locked = r.need && !S.research[r.need];
+    html += '<div class="row"><button data-res="'+r.id+'" style="flex:1;text-align:left"'+
+      ((done||locked||S.researching)?' disabled':'')+'>'+r.name+
+      '<small style="display:block;color:#d8c9a3">'+r.desc+'</small>'+
+      '<small style="display:block;color:#b3c0d4">'+
+      (done ? '完了' : locked ? '前の研究が必要' : costText(r.cost)+' ／ '+r.days+'日')+
+      '</small></button></div>';
+  }
+  showSheet(html);
+  $('sheet').querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>{
+    const r = RESEARCH.find(x=>x.id===b.dataset.res);
+    if (!r || S.researching) return;
+    if (!canAfford(r.cost)){ toast('資源が足りない'); return; }
+    pay(r.cost);
+    S.researching = { id:r.id, days:r.days };
+    toast('「'+r.name+'」の研究を始めた（'+r.days+'日）');
+    showResearchSheet(); updateHUD(); save();
+  });
+}
+function checkResearch(){
+  if (!S.researching) return;
+  S.researching.days--;
+  if (S.researching.days > 0) return;
+  const r = RESEARCH.find(x=>x.id===S.researching.id);
+  S.researching = null;
+  if (!r) return;
+  if (!S.research) S.research = {};
+  S.research[r.id] = true;
+  r.apply();
+  showModal('研究完了', '<p>「'+r.name+'」が完成した。'+r.desc+'。</p>', [{ label:'よかった', fn:null }]);
+}
 function showGenSheet(){
   const coalUse = coalUsePerDay();
   const temp = tempOf(S.day);
@@ -1178,14 +1238,15 @@ function showGenSheet(){
     '<h3>大炉（ジェネレーター）</h3>' +
     '<div>火力 Lv' + S.genLevel + ' ／ 範囲 Lv' + S.genRange + '（' + (S.genRange+1) + '層目まで） ／ 石炭消費 約' + Math.round(coalUse) + '/日' +
     (stockDays!==null ? ' ／ 稼働 '+stockDays+'（産出 +'+Math.round(coalProd)+'/日込み）' : '') +
-    (S.overdrive ? ' ／ <b style="color:#ffb3b3">過負荷中 圧力' + Math.round(S.pressure) + '%</b>' : '') + '</div>' +
+    (S.overdrive ? ' ／ <b style="color:#ffb3b3">過負荷中</b>' : '') + '</div>' +
+    '<div class="stat"><span>圧力</span><b><span class="bar" style="display:inline-block;width:140px;vertical-align:middle"><i style="display:block;height:100%;background:#ff5a3a;width:'+clamp(S.pressure,0,100)+'%"></i></span> '+Math.round(S.pressure)+'%</b></div>' +
     '<div style="color:#a9bdd6;font-size:13px;margin:4px 0">建物の温度＝外気温＋暖房レベル×10℃。火力がそのままレベルになり、範囲の外は暖房なし。住居は断熱+1。範囲を広げると石炭が増える。過負荷は全域+1だが石炭1.8倍、圧力が限界を超えると爆発する。外気温 '+temp+'℃。</div>' +
     rows +
     '<div class="row">' +
-    [0,1,2,3].map(l=>'<button data-gen="'+l+'" class="'+(S.genLevel===l?'on':'')+'">火力'+l+'</button>').join('') +
+    [0,1,2,3].map(l=>'<button data-gen="'+l+'" class="'+(S.genLevel===l?'on':'')+'"'+(l>(S.genLevelMax||2)?' disabled':'')+'>火力'+l+(l>(S.genLevelMax||2)?'（要研究）':'')+'</button>').join('') +
     '<button id="btnOver" class="'+(S.overdrive?'on':'')+'">過負荷 '+(S.overdrive?'ON':'OFF')+'</button></div>' +
     '<div class="row">' +
-    [1,2,3].map(l=>'<button data-range="'+l+'" class="'+(S.genRange===l?'on':'')+'">範囲'+l+'（'+(l+1)+'層まで）</button>').join('') +
+    [1,2,3,4].map(l=>'<button data-range="'+l+'" class="'+(S.genRange===l?'on':'')+'"'+(l>(S.genRangeMax||1)?' disabled':'')+'>範囲'+l+'（'+(l+1)+'層まで）'+(l>(S.genRangeMax||1)?' 要研究':'')+'</button>').join('') +
     '</div>');
   $('sheet').querySelectorAll('[data-gen]').forEach(b=>b.onclick=()=>{
     S.genLevel = +b.dataset.gen; showGenSheet(); updateHUD(); save();
@@ -1202,18 +1263,18 @@ function showBuildingSheet(cell){
   const conn = connectedRoads();
   const w = warmth(cell, conn);
   const status = !isConnected(cell,conn) ? '道路がつながっていない'
-    : w===0 && b.type!=='tent' ? '凍結して停止中'
-    : w===1 ? '肌寒い（効率半分）' : '稼働中';
+    : w<=1 && b.type!=='tent' ? (w===0?'凍結して停止中':'とても寒くて停止中')
+    : w===2 ? '肌寒い（効率半分）' : '稼働中';
   let extra = '';
   if (b.type==='wood') extra = '<div>残りの林：約' + Math.max(0,Math.round(S.forest[cell.id]||0)) + '</div>';
-  if (b.type==='tent') extra = '<div>収容 ' + def.cap + '人 ／ 暖かさ：' + ['凍結','肌寒い','暖かい'][w] + '</div>';
+  if (b.type==='tent') extra = '<div>収容 ' + def.cap + '人 ／ 暖かさ：' + ['凍結','とても寒い','肌寒い','暖かい'][w] + '</div>';
   showSheet(
     '<h3>' + def.name + '</h3>' +
     '<img src="'+def.img+'" style="width:100%;height:96px;object-fit:cover;border-radius:8px;border:1px solid rgba(216,184,120,.45)">' +
     '<div class="stat"><span>状態</span><b>' + status + '</b></div>' + extra +
     (def.workers ? '<div class="stat"><span>人員</span><b>' + b.workers + ' / ' + def.workers + '人（余り労働者 ' + freeWorkers() + '人）</b></div>' +
       (def.prod ? '<div class="stat"><span>生産見込み</span><b>' + Object.entries(def.prod).map(([k,v])=>
-        ({coal:'石炭',wood:'木材',food:'食料',steel:'鉄'}[k])+' +'+(v*(b.workers/def.workers)*(w===1?0.5:w===0?0:1)).toFixed(1)+'/日').join('、') + '</b></div>' : '') +
+        ({coal:'石炭',wood:'木材',food:'食料',steel:'鉄'}[k])+' +'+(v*(b.workers/def.workers)*(w===2?0.5:w<=1?0:1)).toFixed(1)+'/日').join('、') + '</b></div>' : '') +
       '<div class="row"><button id="wMinus">−</button><button id="wPlus">＋</button>' +
       '<button id="wZero">0人</button><button id="wHalf">半分</button><button id="wFull">満員</button></div>' : '') +
     (b.type!=='tent' && !b.reinforced
@@ -1247,7 +1308,7 @@ function showCellSheet(cell){
   const specialName = cell.special==='coal' ? '炭層（炭鉱が建てられる）'
     : cell.special==='forest' ? '凍結林（製材所が建てられる、残り約'+Math.max(0,Math.round(S.forest[cell.id]||0))+'）' : '空きマス';
   showSheet('<h3>' + (cell.ring+1) + '層目のマス</h3><div>' + specialName + '</div>' +
-    '<div>暖かさ：' + ['凍結','肌寒い','暖かい'][w] + ' ／ 道路接続：' + (isConnected(cell,conn)?'あり':'なし') + '</div>' +
+    '<div>暖かさ：' + ['凍結','とても寒い','肌寒い','暖かい'][w] + ' ／ 道路接続：' + (isConnected(cell,conn)?'あり':'なし') + '</div>' +
     '<div style="color:#a9bdd6;font-size:13px">建設ボタンから建物を選んで、このマスをタップ。</div>');
 }
 
@@ -1412,6 +1473,10 @@ function showLaws(manual){
   const pairs = lawPairs();
   const cd = 4 - (S.day - S.lastLawDay);
   let html = '<h3>法令の書</h3>';
+  {
+    const cd = 4 - (S.day - S.lastLawDay);
+    if (cd <= 0 && lawPairs().length) warns.push('📜 法令に署名できる');
+  }
   if (S.appeal){
     const def = PROMISES.find(x=>x.id===S.appeal.id);
     if (def) html += '<p style="color:#d8c9a3">'+def.ask+'</p>' +
@@ -1457,7 +1522,7 @@ function showExploreSheet(){
 }
 function dispatchExplore(){
   if (S.explore){ toast('探索隊は出発中（あと'+S.explore.days+'日）'); return; }
-  if (workerPool() - assignedWorkers() < 5 && S.pop < 40){ toast('人を出せる余裕がない'); return; }
+  if (freeWorkers() < 5){ toast('余り労働者が5人いない（今'+freeWorkers()+'人）'); return; }
   const spot = EXPLORE_SPOTS[S.exploreIdx % EXPLORE_SPOTS.length];
   S.exploreIdx++;
   S.explore = { spot, days:3 };
@@ -1501,7 +1566,7 @@ const PROMISES = [
     goal:'2日以内に、凍結した住居をなくす',
     check:()=>{ const conn=connectedRoads();
       for (const id in S.buildings)
-        if (S.buildings[id].type==='tent' && warmth(cellById[id],conn)===0) return false;
+        if (S.buildings[id].type==='tent' && warmth(cellById[id],conn)<=1) return false;
       return true; },
     done:'住居に暖かさが戻った。その夜、子供たちは布団の中で眠れた。',
     fail:'住居は凍えたままだった。住人は炉の周りに移り、家は雪に埋もれていく。' },
@@ -1525,7 +1590,7 @@ function promiseCandidates(){
   if (S.sick > S.pop*0.12) out.push('sick');
   let coldHome=false;
   for (const id in S.buildings)
-    if (S.buildings[id].type==='tent' && warmth(cellById[id],conn)===0) coldHome=true;
+    if (S.buildings[id].type==='tent' && warmth(cellById[id],conn)<=1) coldHome=true;
   if (coldHome) out.push('warm');
   if (S.res.food < S.pop*2) out.push('food');
   if (S.res.coal < Math.max(1,coalUsePerDay())*5) out.push('coal');
@@ -1621,6 +1686,130 @@ function maybeRefugees(){
         } },
     ]);
 }
+/* 物語の出来事。予想外の制限が、街の事情として降ってくる。
+   どれも「何かを失うか、別の何かで払うか」の選択にする。 */
+const STORY_EVENTS = [
+  { id:'mineCollapse', day:12,
+    title:'炭鉱の落盤',
+    text:'夜明け前、炭鉱の坑道が崩れた。閉じ込められたのは6人。掘り出すには人手が要る。放っておけば、彼らは暗闇の中で凍える。',
+    choices:[
+      { label:'全員で掘り出す', sub:'今日の生産が止まる、希望+8', fn:()=>{ S.hope=clamp(S.hope+8,0,100); S.noProdToday=true; } },
+      { label:'坑道を封鎖する', sub:'人口-6、希望-12、不満+8', fn:()=>{ S.pop=Math.max(0,S.pop-6); S.hope=clamp(S.hope-12,0,100); S.dis=clamp(S.dis+8,0,100); } },
+    ] },
+  { id:'generatorCrack', day:22,
+    title:'大炉の亀裂',
+    text:'技師が青い顔で来た。「大炉の外壁に亀裂が入っています。鉄で補強しなければ、火力を上げるたびに広がります」',
+    choices:[
+      { label:'鉄20で補強する', sub:'鉄-20', fn:()=>{ S.res.steel=Math.max(0,S.res.steel-20); } },
+      { label:'様子を見る', sub:'圧力が上がりやすくなる', fn:()=>{ S.genCracked=true; } },
+    ] },
+  { id:'foodSpoil', day:32,
+    title:'食料庫の腐敗',
+    text:'食料庫の奥で、湿気が回っていた。貯めていた食料の三分の一が、もう食べられない。配給を切り詰めるか、狩りを増やすしかない。',
+    choices:[
+      { label:'腐った分を捨てる', sub:'食料の1/3を失う', fn:()=>{ S.res.food=Math.floor(S.res.food*2/3); } },
+      { label:'それでも配る', sub:'病人+10、希望-5', fn:()=>{ S.sick+=10; S.hope=clamp(S.hope-5,0,100); } },
+    ] },
+  { id:'oldMan', day:42,
+    title:'老人の願い',
+    text:'最年長の老人が、炉のそばで倒れた。医者は首を振る。彼は「最後に、温かいスープが飲みたい」と言った。追加の食料を出すか、それとも皆と同じ配給にするか。',
+    choices:[
+      { label:'温かいスープを出す', sub:'食料-15、希望+10', fn:()=>{ S.res.food=Math.max(0,S.res.food-15); S.hope=clamp(S.hope+10,0,100); } },
+      { label:'皆と同じ配給にする', sub:'希望-6', fn:()=>{ S.hope=clamp(S.hope-6,0,100); } },
+    ] },
+  { id:'stormScout', day:55,
+    title:'南からの知らせ',
+    text:'探索隊が、凍った伝令の遺体を見つけた。持っていた手紙には、こうあった。「大嵐は思ったより早い。備えよ」日付は、もう読めない。',
+    choices:[
+      { label:'備蓄を増やす', sub:'不満+5、希望+5', fn:()=>{ S.dis=clamp(S.dis+5,0,100); S.hope=clamp(S.hope+5,0,100); } },
+      { label:'動揺を抑える', sub:'希望-5', fn:()=>{ S.hope=clamp(S.hope-5,0,100); } },
+    ] },
+  { id:'childBorn', day:65,
+    title:'新しい命',
+    text:'この街で、初めて子供が生まれた。泣き声が住居に響いた。人々は久しぶりに笑った。この子が育つ場所を、守らなければならない。',
+    choices:[
+      { label:'祝いの配給を出す', sub:'食料-20、希望+15', fn:()=>{ S.res.food=Math.max(0,S.res.food-20); S.hope=clamp(S.hope+15,0,100); } },
+      { label:'静かに祝う', sub:'希望+6', fn:()=>{ S.hope=clamp(S.hope+6,0,100); } },
+    ] },
+  { id:'frozenRiver', day:18,
+    title:'凍った川',
+    text:'探索隊が、凍りついた川を見つけた。氷の下に、沈んだ荷馬車が見える。掘り出せば物資が手に入るが、氷は薄い。',
+    choices:[
+      { label:'掘り出す', sub:'木材+50、鉄+15、人口-2の危険', fn:()=>{
+          S.res.wood+=50; S.res.steel+=15;
+          if (Math.random()<0.5){ S.pop=Math.max(0,S.pop-2); toast('氷が割れ、2人が落ちた'); }
+        } },
+      { label:'近づかない', sub:'何も起きない', fn:()=>{} },
+    ] },
+  { id:'sickChild', day:27,
+    title:'病んだ子供',
+    text:'子供が熱を出して倒れた。医療所は満員だ。誰かを退院させて場所を空けるか、家で看るか。母親が、あなたの袖を掴んでいる。',
+    choices:[
+      { label:'場所を空ける', sub:'希望+6、病人+3', fn:()=>{ S.hope=clamp(S.hope+6,0,100); S.sick+=3; } },
+      { label:'家で看させる', sub:'希望-7', fn:()=>{ S.hope=clamp(S.hope-7,0,100); } },
+    ] },
+  { id:'thief', day:37,
+    title:'食料泥棒',
+    text:'夜中に食料庫から、パンが消えていた。犯人は若い男で、「妹が腹を空かせていた」と泣いている。罰するか、許すか。',
+    choices:[
+      { label:'罰する', sub:'不満-6、希望-5', fn:()=>{ S.dis=clamp(S.dis-6,0,100); S.hope=clamp(S.hope-5,0,100); } },
+      { label:'許して配給を増やす', sub:'食料-20、希望+8、不満+4', fn:()=>{ S.res.food=Math.max(0,S.res.food-20); S.hope=clamp(S.hope+8,0,100); S.dis=clamp(S.dis+4,0,100); } },
+    ] },
+  { id:'oldGenerator', day:47,
+    title:'もう一つの炉',
+    text:'探索隊が、雪に埋もれた別の街の跡を見つけた。炉は冷え切っていたが、部品は使える。運ぶには人手が要る。',
+    choices:[
+      { label:'部品を運ぶ', sub:'蒸気コア+1、鉄+25、今日の生産が止まる', fn:()=>{ S.res.core+=1; S.res.steel+=25; S.noProdToday=true; } },
+      { label:'置いていく', sub:'何も起きない', fn:()=>{} },
+    ] },
+  { id:'wedding', day:60,
+    title:'雪の中の結婚式',
+    text:'若い二人が、炉の前で結婚したいと言ってきた。こんな時代に、と笑う者もいる。祝いの場を作るか、静かに済ませるか。',
+    choices:[
+      { label:'祝いの場を作る', sub:'食料-25、希望+14', fn:()=>{ S.res.food=Math.max(0,S.res.food-25); S.hope=clamp(S.hope+14,0,100); } },
+      { label:'静かに済ませる', sub:'希望+5', fn:()=>{ S.hope=clamp(S.hope+5,0,100); } },
+    ] },
+  { id:'lastLetter', day:72,
+    title:'最後の手紙',
+    text:'亡くなった技師の荷物から、手紙が出てきた。南に残した家族宛てだ。届ける術はない。それでも、読み上げるか、燃やすか。',
+    choices:[
+      { label:'皆の前で読み上げる', sub:'希望+7、不満-4', fn:()=>{ S.hope=clamp(S.hope+7,0,100); S.dis=clamp(S.dis-4,0,100); } },
+      { label:'炉にくべる', sub:'希望-4', fn:()=>{ S.hope=clamp(S.hope-4,0,100); } },
+    ] },
+  { id:'lastCoal', day:78,
+    title:'炭層の底',
+    text:'炭鉱の技師が報告した。「この炭層は、思ったより浅い。掘り尽くす日が来ます」残りの石炭を、どう使うか考えなければならない。',
+    choices:[
+      { label:'節約を始める', sub:'不満+6', fn:()=>{ S.dis=clamp(S.dis+6,0,100); } },
+      { label:'今まで通り掘る', sub:'希望-4', fn:()=>{ S.hope=clamp(S.hope-4,0,100); } },
+    ] },
+];
+const STORM_EVENTS = [
+  { day:85, title:'嵐の前触れ',
+    text:'空の色が変わった。探索隊の古参が言う。「あれが来る。あと数日だ」街に緊張が走った。',
+    choices:[{ label:'備えを急がせる', sub:'不満+4、希望+4', fn:()=>{ S.dis=clamp(S.dis+4,0,100); S.hope=clamp(S.hope+4,0,100); } }] },
+  { day:90, title:'最後の夜',
+    text:'今夜が、嵐の前の最後の夜だ。人々は炉の周りに集まり、静かに火を見ている。誰も、明日を口にしない。',
+    choices:[{ label:'皆と火を囲む', sub:'希望+10', fn:()=>{ S.hope=clamp(S.hope+10,0,100); } }] },
+];
+function checkStoryEvents(){
+  if (!S.storyDone) S.storyDone = {};
+  for (const ev of STORY_EVENTS){
+    if (S.storyDone[ev.id] || S.day < ev.day) continue;
+    S.storyDone[ev.id] = true;
+    showModal(ev.title, '<p>'+ev.text+'</p>',
+      ev.choices.map(c=>({ label:c.label, sub:c.sub, fn:()=>{ c.fn(); updateHUD(); save(); } })));
+    return; // 1日に1つまで
+  }
+  for (const ev of STORM_EVENTS){
+    const key = 'storm'+ev.day;
+    if (S.storyDone[key] || S.day < ev.day) continue;
+    S.storyDone[key] = true;
+    showModal(ev.title, '<p>'+ev.text+'</p>',
+      ev.choices.map(c=>({ label:c.label, sub:c.sub, fn:()=>{ c.fn(); updateHUD(); save(); } })));
+    return;
+  }
+}
 function dissentEvent(){
   showModal('離反派の動き',
     '<p>探索隊が持ち帰った話が、街を揺らしている。「南の都市はまだ生きている。ここに残れば凍え死ぬだけだ」。帰郷を望む一派が集会を開き、人数は日に日に増えている。放っておけば街は割れる。</p>',
@@ -1635,6 +1824,7 @@ function dissentEvent(){
 /* ================= 日次シミュレーション ================= */
 function dailyTick(){
   S.day++;
+  S.noProdToday = false;
   const conn = connectedRoads();
   const temp = tempOf(S.day);
   const storm = S.day >= 91;
@@ -1648,7 +1838,7 @@ function dailyTick(){
     else { S.res.coal = 0; toast('石炭が尽きた。大炉が止まる'); }
   }
   if (S.overdrive && S.genLevel>0 && S.res.coal>0){
-    S.pressure += 34;
+    S.pressure += 12;
     if (S.pressure >= 100){
       S.pressure = 0; S.overdrive = false;
       const dead = 3+Math.floor(Math.random()*5);
@@ -1657,7 +1847,7 @@ function dailyTick(){
       showModal('大炉の爆発', '<p>悲鳴のような蒸気の音のあと、大炉が爆発した。'+dead+'人が死んだ。火は消えていない。だが人々は知ってしまった。この炉は、街を守るものであると同時に、街を殺しうるものだということを。</p>',
         [{ label:'……', fn:null }]);
     }
-  } else S.pressure = Math.max(0, S.pressure-25);
+  } else S.pressure = Math.max(0, S.pressure-8);
 
   // 蒸気ハブの石炭
   for (const id in S.buildings)
@@ -1665,14 +1855,14 @@ function dailyTick(){
       S.res.coal = Math.max(0, S.res.coal-4);
 
   // 生産
-  let prodMul = hasLaw('emergency') ? 1.25 : hasLaw('extended') ? 1.12 : 1;
+  let prodMul = (hasLaw('emergency') ? 1.25 : hasLaw('extended') ? 1.12 : 1) * (S.noProdToday ? 0 : 1);
   for (const id in S.buildings){
     const b = S.buildings[id], def = BUILDINGS[b.type], cell = cellById[id];
     if (!def.prod || b.workers===0) continue;
     if (!isConnected(cell,conn)) continue;
     const w = warmth(cell,conn);
-    if (w===0) continue;
-    let eff = (b.workers/def.workers) * (w===1?0.5:1) * prodMul;
+    if (w<=1) continue;
+    let eff = (b.workers/def.workers) * (w===2?0.5:1) * prodMul;
     for (const k in def.prod){
       let amount = def.prod[k]*eff;
       if (b.type==='wood'){
@@ -1721,13 +1911,25 @@ function dailyTick(){
   for (const id in S.buildings){
     if (S.buildings[id].type!=='tent') continue;
     const w = warmth(cellById[id],conn);
-    if (w===0) coldHomes += BUILDINGS.tent.cap;
-    else if (w===1) chillyHomes += BUILDINGS.tent.cap;
+    if (w<=1) coldHomes += BUILDINGS.tent.cap;
+    else if (w===2) chillyHomes += BUILDINGS.tent.cap;
   }
   const coldRatio = S.pop ? Math.min(1,(exposedHomeless+coldHomes)/S.pop) : 0;
   const chillyRatio = S.pop ? Math.min(1,chillyHomes/S.pop) : 0;
   const outdoorRatio = S.pop ? shelteredHomeless/S.pop : 0;
-  let newSick = S.pop * (coldRatio*0.10 + chillyRatio*0.035 + outdoorRatio*0.012
+  // 寒い職場で働く人も病気になる。基礎の発症も少しある。
+  let coldWorkers = 0, chillyWorkers = 0;
+  for (const id in S.buildings){
+    const b = S.buildings[id];
+    if (!b.workers) continue;
+    const w = warmth(cellById[id],conn);
+    if (w<=1) coldWorkers += b.workers;
+    else if (w===2) chillyWorkers += b.workers;
+  }
+  const coldWorkRatio = S.pop ? Math.min(1,coldWorkers/S.pop) : 0;
+  const chillyWorkRatio = S.pop ? Math.min(1,chillyWorkers/S.pop) : 0;
+  let newSick = S.pop * (0.008 + coldRatio*0.10 + chillyRatio*0.06 + outdoorRatio*0.012
+    + coldWorkRatio*0.06 + chillyWorkRatio*0.05
     + (storm && !genBurning ? 0.02 : 0) + (hungry?0.04:0));
   S.sick = clamp(S.sick + newSick, 0, S.pop);
 
@@ -1737,7 +1939,7 @@ function dailyTick(){
     const b = S.buildings[id];
     if (b.type!=='med' || b.workers===0) continue;
     const cell = cellById[id];
-    if (!isConnected(cell,conn) || warmth(cell,conn)===0) continue;
+    if (!isConnected(cell,conn) || warmth(cell,conn)<=1) continue;
     healCap += BUILDINGS.med.heal * (b.workers/BUILDINGS.med.workers) * (hasLaw('radical')?2:hasLaw('sustain')?0.7:1);
   }
   const healed = Math.min(S.sick, healCap);
@@ -1788,6 +1990,17 @@ function dailyTick(){
   maybePromise();
   maybeRefugees();
   checkColdSnapWarning();
+  checkStoryEvents();
+  checkResearch();
+  // 法令が署名できるようになったら知らせる
+  {
+    const cd = 4 - (S.day - S.lastLawDay);
+    const canSign = cd <= 0 && lawPairs().length > 0;
+    if (canSign && !S.lawNotified){
+      S.lawNotified = true;
+      toast('📜 法令に署名できる（法令ボタン）');
+    } else if (!canSign) S.lawNotified = false;
+  }
 
   // 探索
   if (S.explore){
@@ -1834,13 +2047,13 @@ function dailyBalance(){
   if (!S) return bal;
   const conn = connectedRoads();
   // 建物の生産
-  const prodMul = hasLaw('emergency') ? 1.25 : 1;
+  const prodMul = (hasLaw('emergency') ? 1.25 : 1) * (S.noProdToday ? 0 : 1);
   for (const id in S.buildings){
     const b = S.buildings[id], def = BUILDINGS[b.type], cell = cellById[id];
     if (!def.prod || b.workers===0 || !isConnected(cell,conn)) continue;
     const w = warmth(cell,conn);
-    if (w===0) continue;
-    const eff = (b.workers/def.workers) * (w===1?0.5:1) * prodMul;
+    if (w<=1) continue;
+    const eff = (b.workers/def.workers) * (w===2?0.5:1) * prodMul;
     for (const k in def.prod){
       let amount = def.prod[k]*eff;
       if (b.type==='wood') amount = Math.min(amount, S.forest[id]||0);
@@ -1949,6 +2162,9 @@ function updateHUD(){
   $('hHope').textContent = Math.round(S.hope);
   $('hDis').textContent = Math.round(S.dis);
   refreshSpeedBtn();
+  $('pressureWrap').style.display = (S.overdrive || S.pressure>0) ? '' : 'none';
+  $('pressureBar').style.width = clamp(S.pressure,0,100)+'%';
+  $('hPressure').textContent = Math.round(S.pressure)+'%';
   $('hopeBar').style.width = S.hope+'%';
   $('disBar').style.width = S.dis+'%';
 
@@ -1959,7 +2175,20 @@ function updateHUD(){
     warns.push(S.genLevel>0 && S.res.coal>0 ? '住居不足（大炉の周りで野宿中）' : '住居不足・野宿者が凍えている');
   if (S.hope < 25) warns.push('希望が危険');
   if (S.dis > 75) warns.push('不満が危険');
-  if (S.overdrive && S.pressure > 60) warns.push('大炉の圧力が危険');
+  if (S.overdrive && S.pressure > 70) warns.push('大炉の圧力が危険');
+  // 病人がいるのに医療所が働いていない
+  if (S.sick >= 1){
+    const conn2 = connectedRoads();
+    let healCap = 0;
+    for (const id in S.buildings){
+      const b = S.buildings[id];
+      if (b.type!=='med' || b.workers===0) continue;
+      if (!isConnected(cellById[id],conn2) || warmth(cellById[id],conn2)<=1) continue;
+      healCap += BUILDINGS.med.heal * (b.workers/BUILDINGS.med.workers);
+    }
+    if (healCap <= 0) warns.push('⚠ 病人'+Math.floor(S.sick)+'人、医療所が働いていない');
+    else if (S.sick > healCap*2) warns.push('⚠ 病人'+Math.floor(S.sick)+'人、医療所が足りない');
+  }
   if (S.promise){
     const def = PROMISES.find(x=>x.id===S.promise.id);
     if (def) warns.push('約束: '+def.goal+'（あと'+Math.max(0,S.promise.deadline-S.day)+'日）');
