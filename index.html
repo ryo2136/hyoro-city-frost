@@ -1587,6 +1587,22 @@ function checkPromise(){
 }
 /* 難民の到着。炉の火は、雪原の向こうからも見える。
    受け入れれば労働力が増えるが、住居と食料が要る。追い返せば希望が下がる。 */
+/* 寒波の前日の警告。数字ではなく、街の様子として伝える。 */
+function checkColdSnapWarning(){
+  if (S.day >= 90) return;
+  const tomorrow = tempOf(S.day+1), today = tempOf(S.day);
+  if (tomorrow > today - 10) return;
+  if (S.lastSnapWarnDay === S.day) return;
+  S.lastSnapWarnDay = S.day;
+  const use = coalUsePerDay();
+  const days = use>0 ? Math.floor(S.res.coal/use) : null;
+  showModal('⚠ 寒波が来る',
+    '<p>風向きが変わった。北の空が、白く重い。探索隊の古参が言う。「明日は'+tomorrow+'℃まで落ちる。今の備えで足りるか、確かめておけ」</p>' +
+    '<p style="color:#ffb3b3">明日 '+tomorrow+'℃（今日より'+(today-tomorrow)+'℃低い）' +
+    (days!==null ? ' ／ 石炭は在庫で約'+days+'日分' : '') + '</p>' +
+    '<p style="color:#a9bdd6;font-size:13px">火力を上げるか、範囲を広げるか、建物を補強するか。決めるのは今夜のうちだ。</p>',
+    [{ label:'備える', fn:null }]);
+}
 function maybeRefugees(){
   if (S.day < 8 || S.day >= 91) return;
   if (S.day - (S.lastRefugeeDay||-99) < 7) return;
@@ -1771,6 +1787,7 @@ function dailyTick(){
   checkAppeal();
   maybePromise();
   maybeRefugees();
+  checkColdSnapWarning();
 
   // 探索
   if (S.explore){
@@ -1913,9 +1930,10 @@ function updateHUD(){
   $('hTemp').textContent = t+'℃';
   $('hTemp').className = 'temp' + (S.day>=91 ? ' storm' : '');
   const snap = S.day<91 ? coldSnapAhead() : null;
-  $('hForecast').textContent = S.day>=91 ? '大嵐'
-    : '明日 '+tempOf(S.day+1)+'℃' + (snap ? ' ／ '+snap.day+'日目に寒波 '+snap.temp+'℃' : '');
-  $('hForecast').style.color = snap ? '#ffb3b3' : '#a9bdd6';
+  $('hForecast').textContent = S.day>=91 ? '⚠ 大嵐 -80℃'
+    : '明日 '+tempOf(S.day+1)+'℃' + (snap ? ' ／ ⚠ '+snap.day+'日目に寒波 '+snap.temp+'℃' : '');
+  $('hForecast').style.color = snap ? '#ff8a7a' : '#a9bdd6';
+  $('hForecast').style.fontWeight = snap ? '800' : '400';
   $('thermoFill').style.height = clamp(((-t)-15)/70*100,0,100)+'%';
   $('hCoal').textContent = Math.floor(S.res.coal);
   $('hWood').textContent = Math.floor(S.res.wood);
